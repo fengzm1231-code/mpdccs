@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fffdf6">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="木片采购与原木加工的单车测算器：税利、保本反算、单利资金周转，纯本机计算，不记账、不联网存数据。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="木片测算">
+<link rel="icon" href="data:,">
+<title>木片采购测算</title>
+<style>
+/* ---- tokens.css ---- */
+/* ============================================================
+ * tokens.css — 复古核算厅令牌（对齐 v4/design/v4视觉样板-复古核算厅.html）
+ * 纪律一：数字字号上限 = 页标题字号，大数靠字重与印泥红/墨绿取胜，不靠放大
+ * 纪律二：组件里只引这里的色，页面上不出现写死的十六进制
+ * ============================================================ */
+:root {
+  /* 纸与墨 */
+  --bg: #f6f2e8;        --card: #fffdf6;      --card2: #fbf7ec;
+  --ink: #2b2a25;       --sub: #6e685c;       --muted: #98917f;
+  --line: #e0d7c2;      --rule: #cfc4a9;      --grid: #efe8d6;
+  --line3: #cfc4a9;     --field: #fdfbf3;
+  --soft: #f4efe1;      --soft2: #ece5d3;
+
+  /* 四色：墨绿为主，印泥红为警，堂黄为新，蓝灰为注 */
+  --p: #2e5c48;         --p2: #3a6b4f;        --p-deep: #23473a;   --p-soft: #e3ebe2;
+  --dang: #a93c26;      --up: #a93c26;        --ok: #2e5c48;
+  --dang-soft: #f5e3de; --dang-line: rgba(169, 60, 38, .2);
+  --amber: #8a6d1c;     --amber-soft: #f4ebd3;
+  --on-dark: #f6f2e8;   /* 墨绿/印泥红底上的那层纸白 */
+  --blue: #4c6478;      --blue-soft: #e7ecf1;
+
+  --fs-xs: 11px;   --lh-xs: 1.45;
+  --fs-sm: 12px;   --lh-sm: 1.55;
+  --fs-base: 14px; --lh-base: 1.6;
+  --fs-md: 16px;   --lh-md: 1.45;
+  --fs-title: 19px;--lh-title: 1.3;
+
+  --font-text: "Microsoft YaHei", "PingFang SC", "Noto Sans SC",
+               "Source Han Sans SC", "Segoe UI", system-ui, sans-serif;
+  /* 标题用宋，数字用等宽：核算厅的两根笔 */
+  --font-song: "Source Han Serif SC", "Noto Serif SC", "STZhongsong", "SimSun", serif;
+  --font-num: "Consolas", "Menlo", ui-monospace, monospace;
+
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 22px;
+  --r-sm: 4px; --r-ctl: 6px; --r-card: 8px; --r-chip: 3px;
+  --sh1: 0 1px 2px rgba(90, 75, 40, .08), 0 4px 14px rgba(90, 75, 40, .07);
+  --sh2: 0 8px 26px rgba(90, 75, 40, .16);
+  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 320ms;
+  --ease-move: cubic-bezier(.2, .8, .2, 1);
+  --tab-h: 54px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 0s; --dur-2: 0s; --dur-3: 0s; }
+}
+
+/* ---- base.css ---- */
+/* ============================================================
+ * base.css — 全局基线与手机排版
+ * 纯纸底，不铺底纹：卡片本身已带边框与投影，地板再画格子只是噪声
+ * ============================================================ */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-text); font-size: var(--fs-base); line-height: var(--lh-base);
+  max-width: 480px; margin: 0 auto; min-height: 100vh;
+  padding-bottom: calc(var(--tab-h) + var(--safe-b) + var(--sp-3));
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+button { font-family: inherit; }
+input, select, textarea { font-family: inherit; font-size: var(--fs-md); color: var(--ink); }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 500; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- components.css ---- */
+/* ============================================================
+ * components.css — 卡、字段、页签、KPI、表、按钮（复古核算厅件）
+ * 点击目标 ≥44px；输入框字号 ≥16px 防 iOS 聚焦放大
+ * 数字字号一律 ≤ --fs-title（页标题），层级靠色与字重
+ * ============================================================ */
+.card {
+  position: relative;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-card); box-shadow: var(--sh1);
+  padding: var(--sp-3);
+  animation: rise var(--dur-2) var(--ease-move);
+}
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+.card > .ttl {
+  display: flex; align-items: baseline; gap: var(--sp-2);
+  font-family: var(--font-song); font-size: var(--fs-title); font-weight: 700;
+  letter-spacing: .5px; color: var(--ink);
+  padding-bottom: 6px; margin-bottom: var(--sp-2);
+  border-bottom: 1px dashed var(--rule);
+}
+.card > .ttl::before {
+  content: ''; flex: none; width: 4px; height: 13px;
+  background: var(--dang); border-radius: 1px; transform: translateY(-1px);
+}
+.card > .ttl .note { font-family: var(--font-text); font-size: var(--fs-xs); font-weight: 400; color: var(--muted); margin-left: auto; letter-spacing: 0; }
+.sub { font-family: var(--font-song); font-size: var(--fs-md); font-weight: 700; color: var(--ink); }
+
+.seg { display: flex; border: 1px solid var(--rule); border-radius: var(--r-ctl); overflow: hidden; background: var(--card); }
+.seg button {
+  flex: 1; min-height: 44px; border: 0; border-right: 1px solid var(--line);
+  background: var(--card); color: var(--sub);
+  font-size: var(--fs-base); font-weight: 600;
+  transition: background var(--dur-1) var(--ease-move), color var(--dur-1) var(--ease-move);
+}
+.seg button:last-child { border-right: 0; }
+.seg button.active { background: var(--p); color: var(--on-dark); }
+
+.f { display: grid; grid-template-columns: minmax(96px, 152px) 1fr; align-items: center; gap: var(--sp-2); padding: 5px 0; }
+.f > .k { font-size: var(--fs-sm); color: var(--sub); line-height: 1.4; }
+.f input, .f select {
+  width: 100%; min-height: 44px; padding: 0 var(--sp-2);
+  border: 1px solid var(--rule); border-radius: var(--r-ctl); background: var(--field);
+  transition: border-color var(--dur-1) var(--ease-move);
+}
+.f input:focus, .f select:focus, .ta:focus { outline: none; border-color: var(--p); }
+.f input.num, .f input[type="number"], .f input[inputmode="decimal"] { text-align: right; }
+.f .u { font-size: var(--fs-xs); color: var(--muted); }
+
+.ta {
+  width: 100%; min-height: 132px; padding: var(--sp-2);
+  border: 1px solid var(--rule); border-radius: var(--r-ctl); background: var(--field);
+  line-height: 1.5; resize: vertical; word-break: break-all;
+}
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
+  min-height: 44px; padding: 0 var(--sp-3); border-radius: var(--r-ctl);
+  border: 1px solid var(--p); background: var(--p); color: var(--on-dark);
+  font-size: var(--fs-base); font-weight: 600; letter-spacing: .5px;
+  transition: background var(--dur-1) var(--ease-move), transform var(--dur-1) var(--ease-move);
+}
+.btn.ghost { border-color: var(--rule); background: var(--card); color: var(--p); }
+.btn.danger { border-color: var(--dang); background: var(--card); color: var(--dang); }
+.btn.wide { width: 100%; }
+.btn:active { transform: translateY(1px); }
+.btns { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.btns .btn { flex: 1 1 44%; }
+
+/* 大数卡阵：直出不折叠，顶边一根色条表吉凶 */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-2); }
+.kpi {
+  border: 1px solid var(--line); border-top: 3px solid var(--rule);
+  border-radius: var(--r-ctl); background: var(--card2); padding: var(--sp-2) var(--sp-3);
+}
+.kpi .k { font-size: var(--fs-xs); color: var(--muted); letter-spacing: .5px; }
+.kpi .v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-title); font-weight: 700; line-height: 1.25; color: var(--ink); }
+.kpi.pos, .kpi .v.pos { border-top-color: var(--ok); }
+.kpi.pos .v, .kpi .v.pos { color: var(--ok); }
+.kpi.neg, .kpi .v.neg { border-top-color: var(--dang); }
+.kpi.neg .v, .kpi .v.neg { color: var(--dang); }
+.kpi .u { font-size: var(--fs-xs); color: var(--muted); margin-left: 3px; }
+
+/* 亏损盖章：核算厅的老规矩，红章斜压在结论卡右上角 */
+.card.loss::after {
+  content: '亏'; position: absolute; top: 10px; right: 12px;
+  font-family: var(--font-song); font-weight: 700; font-size: var(--fs-md); letter-spacing: 2px;
+  color: var(--dang); border: 2px solid var(--dang); border-radius: var(--r-sm);
+  padding: 2px 6px; transform: rotate(9deg); opacity: .78;
+  box-shadow: inset 0 0 0 1px var(--dang-line); pointer-events: none;
+}
+
+.rows { display: flex; flex-direction: column; }
+.row { display: flex; align-items: baseline; gap: var(--sp-2); padding: 6px 0; border-bottom: 1px dashed var(--grid); }
+.row:last-child { border-bottom: 0; }
+.row .k { flex: 1; font-size: var(--fs-sm); color: var(--sub); }
+.row .k em { font-style: normal; font-size: var(--fs-xs); color: var(--muted); }
+.row .v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: var(--fs-base); color: var(--ink); }
+.row.total { border-top: 1px solid var(--rule); margin-top: var(--sp-1); padding-top: var(--sp-2); }
+.row.total .k { color: var(--ink); font-weight: 700; }
+/* 报价行可点：点了把当期价带进测算（呈现层不重算） */
+.row[data-pxuse] { cursor: pointer; }
+.row[data-pxuse]:active { background: var(--soft); }
+.row .v.px { font-size: var(--fs-title); font-weight: 700; color: var(--ink); }
+
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+table.t { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
+table.t th {
+  font-family: var(--font-song); font-weight: 700; color: var(--sub); text-align: left;
+  background: var(--card2); border-bottom: 2px solid var(--rule); padding: 7px var(--sp-2); white-space: nowrap;
+}
+table.t td { padding: 8px var(--sp-2); border-bottom: 1px solid var(--grid); color: var(--ink); white-space: nowrap; }
+table.t td.n { font-family: var(--font-num); font-variant-numeric: tabular-nums; text-align: right; }
+table.t td.pos { color: var(--ok); }
+table.t td.neg { color: var(--dang); }
+
+.tag {
+  display: inline-block; padding: 1px 6px; border-radius: var(--r-chip);
+  font-size: var(--fs-xs); border: 1px solid var(--rule); color: var(--sub); background: var(--card2);
+}
+.tag.up { color: var(--dang); border-color: var(--dang); background: var(--dang-soft); }
+.tag.dn { color: var(--ok); border-color: var(--ok); background: var(--p-soft); }
+.tag.new { color: var(--amber); border-color: var(--amber); background: var(--amber-soft); }
+.tag.stop { color: var(--sub); border-color: var(--rule); background: var(--soft2); }
+
+.notice {
+  font-size: var(--fs-sm); color: var(--sub); line-height: 1.9;
+  background: var(--card2); border-left: 3px solid var(--rule);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: var(--sp-2) var(--sp-3);
+}
+.notice b { font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 700; }
+.notice.warn { color: var(--dang); background: var(--dang-soft); border-left-color: var(--dang); }
+.notice.warn b { color: var(--dang); }
+.empty { font-size: var(--fs-sm); color: var(--muted); text-align: center; padding: var(--sp-4) var(--sp-2); }
+
+details.ds { border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--card); padding: 0 var(--sp-3); }
+details.ds > summary {
+  list-style: none; min-height: 44px; display: flex; align-items: center;
+  font-family: var(--font-song); font-size: var(--fs-base); font-weight: 700; color: var(--ink); cursor: pointer;
+}
+details.ds > summary::-webkit-details-marker { display: none; }
+details.ds > summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform var(--dur-1); }
+details.ds[open] > summary::after { transform: rotate(180deg); }
+details.ds > .bd { padding-bottom: var(--sp-3); }
+
+/* 堆叠留白走工具类，视图里不写行内样式（样板化收口的纪律） */
+.mt8 { margin-top: var(--sp-2); }
+.mt10 { margin-top: 10px; }
+.mt12 { margin-top: var(--sp-3); }
+.mt10b4 { margin: 10px 0 4px; }
+.ml6 { margin-left: 6px; }
+.hide { display: none; }
+
+/* ---- layout.css ---- */
+/* ============================================================
+ * layout.css — 纯手机版结构：顶栏 + 单列正文 + 底部 tabbar
+ * 有意不写宽屏断点；桌面打开只是居中的单列，纵向空间优先给结果区
+ * 顶栏走样板的纸面 + 2px 实线，徽记是印泥红方章
+ * ============================================================ */
+.hd {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: var(--sp-2);
+  padding: calc(var(--sp-2) + env(safe-area-inset-top, 0px)) var(--sp-3) var(--sp-2);
+  background: var(--card); color: var(--ink);
+  border-bottom: 2px solid var(--rule);
+}
+.hd .seal {
+  flex: none; width: 34px; height: 34px;
+  display: grid; place-items: center; text-align: center;
+  border: 2px solid var(--dang); border-radius: var(--r-sm);
+  box-shadow: inset 0 0 0 1px var(--dang-line);
+  color: var(--dang); font-family: var(--font-song); font-weight: 700;
+  font-size: var(--fs-sm); line-height: 1.05; letter-spacing: 1px;
+}
+.hd .nm { font-family: var(--font-song); font-size: var(--fs-md); font-weight: 700; letter-spacing: 1px; }
+.hd .vr { margin-left: auto; font-family: var(--font-num); font-size: var(--fs-xs); color: var(--muted); }
+
+.main { padding: var(--sp-3) var(--sp-3) 0; }
+.pg { display: flex; flex-direction: column; gap: var(--sp-3); animation: fadein var(--dur-2) var(--ease-move); }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } }
+
+.tab {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: flex; margin: 0 auto; max-width: 480px;
+  height: calc(var(--tab-h) + var(--safe-b));
+  padding-bottom: var(--safe-b);
+  background: var(--card); border-top: 2px solid var(--rule);
+}
+.tab button {
+  flex: 1; border: 0; background: none; color: var(--sub);
+  min-height: 44px; font-size: var(--fs-base); font-weight: 600;
+  font-family: var(--font-song);
+}
+.tab button.active { color: var(--dang); box-shadow: inset 0 2px 0 var(--dang); }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(var(--tab-h) + var(--safe-b) + var(--sp-3));
+  transform: translateX(-50%); z-index: 40; max-width: 88%;
+  background: var(--ink); color: var(--bg);
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-ctl);
+  font-size: var(--fs-sm); animation: tin var(--dur-2) var(--ease-move);
+}
+@keyframes tin { from { opacity: 0; transform: translate(-50%, 6px); } }
+</style>
+</head>
+<body>
+
+<header class="hd">
+  <span class="seal" aria-hidden="true">测算</span>
+  <span class="nm">木片采购测算</span>
+  <span class="vr" id="appVer">v1.0.0</span>
+</header>
+
+<main class="main" id="main">
+  <section class="pg" id="pgCalc"></section>
+  <section class="pg" id="pgQuote" hidden></section>
+  <section class="pg" id="pgSet" hidden></section>
+</main>
+
+<nav class="tab" id="tabBar">
+  <button type="button" data-pg="calc" class="active">算一车</button>
+  <button type="button" data-pg="quote">报价</button>
+  <button type="button" data-pg="set">参数</button>
+</nav>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ==== 00-core.js ==== */
+/* ============================================================
+ * 00-core.js — 数值基元与命名空间
+ * 铁律：与 v3.1 的 num/clampM/dryTon/vatFromGross 逐字同口径，
+ *       golden 基线（carCalc_m2/m3/m3gen）以此为前提。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT = g.WCT || {};
+  W.VERSION = '1.0.0';
+
+  function num(v) {
+    var n = typeof v === 'number' ? v : parseFloat(v);
+    return isFinite(n) ? n : 0;
+  }
+
+  /* 含水率：留空按纸厂惯例 50%，真填 0 是有效值 */
+  function clampM(mPct) {
+    var blank = mPct === '' || mPct == null || (typeof mPct === 'string' && !mPct.trim());
+    var pct = blank ? 50 : num(mPct);
+    if (!isFinite(pct)) pct = 50;
+    return Math.min(0.95, Math.max(0.01, pct / 100));
+  }
+
+  function mIsBlank(mPct) {
+    return mPct === '' || mPct == null || (typeof mPct === 'string' && !mPct.trim());
+  }
+
+  /* 出片率：留空回落 50%，与含水率同纪律 */
+  function clampRate(r) {
+    var v = num(r);
+    return v > 0 ? Math.min(1, v > 1 ? v / 100 : v) : 0.5;
+  }
+
+  function dryTon(wet, impurity, mPct) {
+    return Math.max(0, (num(wet) - num(impurity)) * (1 - clampM(mPct)));
+  }
+
+  function vatFromGross(gross, rate) {
+    rate = num(rate);
+    return rate > 0 ? num(gross) / (1 + rate) * rate : 0;
+  }
+
+  function vatToGross(net, rate) { return num(net) * (1 + num(rate)); }
+
+  function sum(arr, key) {
+    var s = 0;
+    for (var i = 0; i < arr.length; i++) s += num(arr[i] && arr[i][key]);
+    return s;
+  }
+
+  function r2(n) { return Math.round((num(n) + Number.EPSILON) * 100) / 100; }
+  function r4(n) { return Math.round((num(n) + Number.EPSILON) * 10000) / 10000; }
+  function eq(a, b, eps) { return Math.abs(num(a) - num(b)) <= (eps == null ? 1e-6 : eps); }
+
+  /* 展示层唯一入口：负号用全角减号；尾差不许显示成 −0.00 */
+  function fmt(n, d) {
+    var x = num(n), p = d == null ? 2 : d;
+    if (Math.abs(x) < Math.pow(10, -p) / 2) x = 0;
+    var parts = Math.abs(x).toFixed(p).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (x < 0 ? '−' : '') + parts.join('.');
+  }
+  function fmtT(v) { return num(v).toFixed(3).replace(/0+$/, '').replace(/\.$/, '.0'); }
+  function money2(n) { return '¥' + fmt(n, 2); }
+  function pctS(v, dec) { return fmt(v, dec == null ? 1 : dec).replace(/,/g, '') + '%'; }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function chipCat(cat) {
+    var s = String(cat == null ? '' : cat).trim();
+    if (!s) return '';
+    if (/片/.test(s)) return s;
+    var m = /^(.+?)木(?:原木)?$/.exec(s);
+    return m ? m[1] + '木片' : s;
+  }
+
+  function today() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  Object.assign(W, {
+    num: num, clampM: clampM, mIsBlank: mIsBlank, clampRate: clampRate, dryTon: dryTon,
+    vatFromGross: vatFromGross, vatToGross: vatToGross, sum: sum,
+    r2: r2, r4: r4, eq: eq, fmt: fmt, fmtT: fmtT, money2: money2, pctS: pctS,
+    esc: esc, chipCat: chipCat, today: today
+  });
+})(globalThis);
+
+/* ==== 01-const.js ==== */
+/* ============================================================
+ * 01-const.js — 法定常量与默认参数（本软件唯一税率出口，第 84 期纪律）
+ * 法定税率数值不许在别处出现字面量；改动须过 golden 基线。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT;
+
+  var C = {
+    goods: 0.13,        // 货物 / 加工修理修配劳务
+    freight: 0.09,      // 交通运输服务、木片（林业产品）法定税率
+    service: 0.06,      // 其他服务
+    agriDeduct: 0.09,   // 农产品收购发票计算抵扣率：买价 ×9%，非价税分离
+    small: 0.03         // 小规模征收率（优惠期内减按 1%）
+  };
+
+  var DEFAULTS = {
+    surtax: 12,          // 附加税合计：城建 + 教育 + 地方教育，按应纳增值税计
+    stamp: 0.03,         // 买卖合同印花税，万分之三十 → 存百分数口径 0.03%
+    incomeTax: 25,       // 企业所得税参考档，不进净利
+    tolRate: 5,          // 扣吨/扣杂容差 %
+    small1Until: '2027-12-31',  // 小规模 3% 减按 1% 现行执行期末
+    chipRate: '13',      // 木片货物票税率档：'13' | '9'
+    m: 45,               // 含水率默认
+    rate: 80,            // 参考出片率默认
+    preMoist: 50,        // 预付款估算含水率
+    prePct: 80           // 预付款比例
+  };
+
+  function taxCfg(s) {
+    var c = s || DEFAULTS;
+    return {
+      surtax: W.num(c.surtax) / 100,
+      stamp: W.num(c.stamp) / 100,
+      incomeTax: W.num(c.incomeTax) / 100,
+      tolRate: W.num(c.tolRate) > 0 ? W.num(c.tolRate) : 5,
+      small1Until: c.small1Until || DEFAULTS.small1Until,
+      chip: chipRateOf(c)
+    };
+  }
+
+  /* 木片货物票税率：默认 13 保持老账口径，选 9 走林业产品法定税率 */
+  function chipRateOf(s) {
+    return (s && s.chipRate === '9') ? C.freight : C.goods;
+  }
+
+  /* 木片采购票种 → 进项税率：13 / 9 / agri(收购) / 3 / 1 / 0(免税) */
+  function goodsRate(ticket) {
+    if (ticket === '13') return C.goods;
+    if (ticket === '9' || ticket === 'agri') return C.freight;
+    if (ticket === '3') return C.small;
+    if (ticket === '1') return 0.01;
+    if (ticket === '0' || ticket === 'free') return 0;
+    return C.goods;
+  }
+
+  function logRate(ticket) {
+    if (ticket === '9') return C.freight;
+    if (ticket === '13') return C.goods;
+    return 0;
+  }
+
+  /* 代加工票税率：按加工厂规模 + 优惠期日期 */
+  function procFeeRate(scale, date, cfg) {
+    if (scale === 'own' || scale === 'exempt' || scale === '0') return 0;
+    if (scale === 'general' || scale === '13') return C.goods;
+    if (scale === 'small' || scale === '1' || scale === '3') {
+      var until = (cfg && cfg.small1Until) || DEFAULTS.small1Until;
+      if (date && date <= until && date >= '2026-01-01') return 0.01;
+      return C.small;
+    }
+    return C.goods;
+  }
+
+  /* 运费票：法定 9%，不随 chipRate 变 */
+  function freightRate() { return C.freight; }
+
+  var TICKETS = [
+    { v: '13', n: '专票 13%' },
+    { v: '9', n: '专票 9%（林业产品）' },
+    { v: 'agri', n: '农产品收购发票（免税开、9% 计算抵扣）' },
+    { v: '3', n: '专票 3%（小规模）' },
+    { v: '1', n: '专票 1%（优惠期小规模）' },
+    { v: '0', n: '免税 / 无票' }
+  ];
+
+  var SCALES = [
+    { v: 'general', n: '一般纳税人（13%）' },
+    { v: 'small', n: '小规模（优惠期 1%）' },
+    { v: 'exempt', n: '免税加工' },
+    { v: 'own', n: '自有厂（内部核算，不开票）' }
+  ];
+
+  /* 原木票只认这三档：logRate 里 9/13 有效，其余（含免税、收购发票）恒 0 进项 */
+  var LOG_TICKETS = [
+    { v: '9', n: '9% 专票（林业产品）' },
+    { v: '13', n: '13% 专票（木制品）' },
+    { v: 'free', n: '免税 / 收购发票（无进项）' }
+  ];
+
+  var FEE_BASES = [
+    { v: 'log', n: '按原木湿吨' },
+    { v: 'chip', n: '按出片湿吨' }
+  ];
+
+  var OWNERS = [
+    { v: 'out', n: '委外加工（取票抵进项）' },
+    { v: 'own', n: '自有厂（内部核算，无进项无应付）' }
+  ];
+
+  Object.assign(W, {
+    C: C, DEFAULTS: DEFAULTS, taxCfg: taxCfg, chipRateOf: chipRateOf,
+    goodsRate: goodsRate, logRate: logRate, procFeeRate: procFeeRate,
+    freightRate: freightRate, TICKETS: TICKETS, SCALES: SCALES,
+    LOG_TICKETS: LOG_TICKETS, FEE_BASES: FEE_BASES, OWNERS: OWNERS
+  });
+})(globalThis);
+
+/* ==== 02-settings.js ==== */
+/* ============================================================
+ * 02-settings.js — 运行期参数（内存态，关掉即清）
+ * 唯一可写入口 ui/set 走这里；引擎只读，不许自己存参数。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT;
+
+  var s = null;
+
+  function reset() {
+    s = Object.assign({}, W.DEFAULTS, {
+      quoteUrl: '',
+      date: W.today(),
+      procFees: [
+        { name: '默认加工厂（小规模）', scale: 'small', fee: 78, feeBase: 'chip' },
+        { name: '默认加工厂（一般纳税人）', scale: 'general', fee: 78, feeBase: 'chip' }
+      ],
+      svcFee: 10,
+      capRate: 0        // 资金成本年利率 %，周转利息用；默认 0 = 不计自有资金机会成本
+    });
+    return s;
+  }
+
+  function all() { if (!s) reset(); return s; }
+  function patch(p) { Object.assign(all(), p || {}); return s; }
+
+  Object.assign(W, { settings: { all: all, patch: patch, reset: reset } });
+})(globalThis);
+
+/* ==== 10-quote.js ==== */
+/* ============================================================
+ * 10-quote.js — 纸厂报价：内置基准价 + 报价记录库（纯内存，不落盘）
+ * 口径逐字对齐生产版 10-store.js 的 seedMills / upsertPx / applyQuotes /
+ * priceAt / catRows / pxSeries / pxCmp / pxSummary，由 tools/golden.js
+ * 对现网产物 app/dist/index.html 逐字段零漂移放行。
+ * 挂牌日随各档 date；采集日与来源记 meta.at/src/kind/build。
+ * 取数只有一条路：联网 applyQuotes。粘贴正文与表格导入已从本线摘除，
+ * 但记录层保留 paste/guess 口径分支，与生产版逐字段同构（golden.js 对照）。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT;
+  var num = W.num;
+
+  W.QUOTE_URL = 'https://fengzm1231-code.github.io/cesuanqi/prices.json';
+  var SEED_AT = '2026-12-13';
+  var SEED_SRC = '广西纸厂木片/原木报价表 · 采集日 2026-12-13 · 预设 4 家纸厂 28 个档位';
+
+  var SEED_MILLS = [
+    { id: 'tynn', name: '太阳纸业（南宁）', cats: [
+      { n: '桉木片', p: 1130 }, { n: '松木一级', p: 1220, prev: 1200, prevAt: '2026-12-04' },
+      { n: '松木二级', p: 1070, prev: 1050, prevAt: '2026-12-04' }, { n: '桉木轴木片', p: 1030 },
+      { n: '杂木片', p: 980, prev: 990, prevAt: '2026-12-04' }, { n: '广西相思木片', p: 1150 },
+      { n: '苦楝木片', p: 1000 }, { n: '构木木片', p: 1000 }, { n: '生物质原料-木屑', p: 550 },
+      { n: '竹片A（单竹、黄竹、撑篙竹）', p: 970, prev: 980, prevAt: '2026-12-04' },
+      { n: '竹片B（刺竹、大竹、泥竹等）', p: 850, prev: 860, prevAt: '2026-12-04' }
+    ] },
+    { id: 'tybh', name: '太阳纸业（北海）', cats: [
+      { n: '桉木片 A 级', p: 1230, prev: 1200, prevAt: '2026-12-04' }, { n: '松木一级', p: 1220, prev: 1200, prevAt: '2026-12-04' },
+      { n: '桉木轴木片', p: 1060 }, { n: '广西相思木片', p: 1230, prev: 1200, prevAt: '2026-12-04' },
+      { n: '苦楝木木片', p: 1050 }, { n: '构木片（带皮）', p: 980 }, { n: '桉木原木', p: 540 }
+    ] },
+    { id: 'xh', name: '广西仙鹤新材料有限公司', cats: [
+      { n: '桉木片', p: 1130 }, { n: '杂木片', p: 980 }, { n: '松木片', p: 1130 },
+      { n: '松木片（2级）', p: 1020 }, { n: '桉木片（3级）', p: 1000 }, { n: '桉木白皮', p: 770 }
+    ] },
+    { id: 'jh', name: '广西建晖纸业有限公司', cats: [
+      { n: '杂木精片', p: 910 }, { n: '竹木精片', p: 920 },
+      { n: '松木精片', p: 1190, prev: 1170, prevAt: '2026-12-04' }, { n: '松木原木', p: 500, prev: 480, prevAt: '2026-12-04' }
+    ] }
+  ];
+  /* matchMill 与 golden 对照都读这份预设名册（生产版同一出口） */
+  W.SEED_MILLS = SEED_MILLS;
+  W.SEED_AT = SEED_AT;
+
+  /* rows: 报价记录 { mill, cat, date, price, prev, prevAt, guess }；生产版另有 uid，
+     本软件不落盘，历史记录只按厂+档+日期定位，不带 id */
+  var state = { mills: [], rows: [], meta: { at: '', src: '', kind: '', build: '' } };
+  var KIND_LABEL = { seed: '内置基准', net: '联网报价', paste: '粘贴正文' };
+
+  function findMill(name) {
+    for (var i = 0; i < state.mills.length; i++) if (state.mills[i].name === name) return state.mills[i];
+    return null;
+  }
+
+  function upsertOne(millName, catName, price, date, prev, prevAt, guess) {
+    var list = state.rows;
+    var p = num(price), dt = String(date || '');
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (r.mill !== millName || r.cat !== catName || String(r.date || '') !== dt) continue;
+      r.guess = !!guess;
+      if (num(r.price) === p) return 'same';
+      r.price = p;
+      if (prev != null) r.prev = num(prev);
+      if (prevAt) r.prevAt = String(prevAt);
+      return 'upd';
+    }
+    var row = { mill: millName, cat: catName, date: dt, price: p };
+    if (prev != null) row.prev = num(prev);
+    if (prevAt) row.prevAt = String(prevAt);
+    if (guess) row.guess = true;
+    list.push(row);
+    return 'new';
+  }
+
+  /* 上一期也落一条历史记录，否则「那天多少钱」永远查不到；
+     prevAt 缺失的（只记涨跌值没记日期）不写，宁可空着也不编日期 */
+  function upsertPx(millName, catName, price, date, prev, prevAt, guess) {
+    var res = upsertOne(millName, catName, price, date, prev, prevAt, guess);
+    if (prev != null && num(prev) > 0 && prevAt && String(prevAt) !== String(date || '')) {
+      upsertOne(millName, catName, num(prev), prevAt, null, null, guess);
+    }
+    return res;
+  }
+
+  function reset() {
+    state.mills = SEED_MILLS.map(function (m) {
+      return { id: m.id, name: m.name, cats: m.cats.map(function (c) { return c.n; }) };
+    });
+    state.rows = [];
+    state.meta = { at: SEED_AT, src: SEED_SRC, kind: 'seed', build: '' };
+    SEED_MILLS.forEach(function (m) {
+      m.cats.forEach(function (c) {
+        if (num(c.p) <= 0) return;
+        upsertPx(m.name, c.n, c.p, c.at || SEED_AT, c.prev, c.prevAt);
+      });
+    });
+  }
+
+  function priceAt(mill, cat, date) {
+    var list = state.rows, hit = null;
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (p.mill !== mill || p.cat !== cat) continue;
+      if (date && p.date && p.date > date) continue;
+      if (!hit || (p.date || '') > (hit.date || '')) hit = p;
+    }
+    return hit ? num(hit.price) : 0;
+  }
+
+  function catRows(millName) {
+    var cats = [];
+    var m = findMill(millName);
+    if (m && Array.isArray(m.cats)) cats = m.cats.slice();
+    return cats.map(function (n) {
+      var p = priceAt(millName, n, null);
+      var at = '';
+      state.rows.forEach(function (r) {
+        if (r.mill !== millName || r.cat !== n) return;
+        if (!at || String(r.date || '') > at) at = String(r.date || '');
+      });
+      return { n: n, p: p, at: at };
+    });
+  }
+
+  /* 完整报价序列（日期倒序）：涨跌的唯一数据来源，不猜、不编日期 */
+  function pxSeries(mill, cat) {
+    var out = [];
+    state.rows.forEach(function (r) {
+      if (r.mill !== mill || r.cat !== cat) return;
+      var p = num(r.price);
+      var at = String(r.date || '').slice(0, 10);
+      if (!(p > 0) && !at) return;
+      out.push({ p: p, at: at });
+    });
+    out.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+    return out;
+  }
+
+  function pxCmp(mill, cat) {
+    var list = pxSeries(mill, cat);
+    if (list.length < 2) return null;
+    var cur = list[0], prev = null;
+    for (var i = 1; i < list.length; i++) {
+      if (list[i].p === cur.p) continue;   // 同价不同日期只是补录，不是调价
+      prev = list[i]; break;
+    }
+    if (!prev) return null;
+    var d = cur.p - prev.p;
+    if (cur.p <= 0 && prev.p > 0) return { dir: 'stop', cur: cur, prev: prev, d: -prev.p, pct: 0 };
+    if (!d) return { dir: 'flat', cur: cur, prev: prev, d: 0, pct: 0 };
+    var pct = prev.p > 0 ? Math.abs(d) / prev.p * 100 : 0;
+    return { dir: d > 0 ? 'up' : 'dn', cur: cur, prev: prev, d: d, pct: pct };
+  }
+
+  function pxSummary() {
+    var st = { up: 0, dn: 0, flat: 0, stop: 0, total: 0 };
+    state.mills.forEach(function (m) {
+      (m.cats || []).forEach(function (n) {
+        st.total++;
+        var c = pxCmp(m.name, n);
+        if (c) st[c.dir]++;
+      });
+    });
+    return st;
+  }
+
+  /* 看板抬头用的厂数/档数（只数当期有价的档，与「停收」区分） */
+  function pxCount() {
+    var mills = 0, n = 0;
+    state.mills.forEach(function (m) {
+      var hit = catRows(m.name).filter(function (r) { return r.p > 0; }).length;
+      if (hit) { mills++; n += hit; }
+    });
+    return { mills: mills, n: n };
+  }
+
+  /* 报价文件比本机还旧时别把新价盖回去。
+     ★例外与生产版同：本机日期来自粘贴（可能是"粘贴当天"顶的）时不拦联网。 */
+  function pxOlder(d, curAt, incomingKind) {
+    var a = String((d && d.at) || '').slice(0, 10);
+    var b = String(curAt || '').slice(0, 10);
+    if (!a || !b) return false;
+    if (state.meta.kind === 'paste' && incomingKind !== 'paste') return false;
+    return a < b;
+  }
+
+  function applyQuotes(d, tag) {
+    if (!d || !Array.isArray(d.mills)) throw new Error('报价文件格式不正确，缺少 mills 列表');
+    var kind = String(d.kind || (tag === '粘贴' ? 'paste' : 'net'));
+    if (pxOlder(d, state.meta.at, kind)) {
+      return { ok: false, stale: true, at: String(state.meta.at || ''), newMills: 0, newCats: 0, newPx: 0, updPx: 0 };
+    }
+    /* 非粘贴来源先清掉「日期是粘贴当天顶的」那批猜测记录，否则它们永远压住真实新价 */
+    if (kind !== 'paste') {
+      state.rows = state.rows.filter(function (r) { return !r.guess; });
+    }
+    var st = { ok: true, at: String(d.at || ''), newMills: 0, newCats: 0, newPx: 0, updPx: 0 };
+    d.mills.forEach(function (sm) {
+      var seed = null;
+      for (var s = 0; s < SEED_MILLS.length; s++) {
+        if (SEED_MILLS[s].id === sm.id || SEED_MILLS[s].name === sm.name) { seed = SEED_MILLS[s]; break; }
+      }
+      var name = sm.name || (seed && seed.name);
+      if (!name) return;
+      var m = findMill(name);
+      if (!m) { m = { id: sm.id || name, name: name, cats: [] }; state.mills.push(m); st.newMills++; }
+      if (seed && !m.id) m.id = seed.id;
+      if (!Array.isArray(m.cats)) m.cats = [];
+      (sm.cats || []).forEach(function (c) {
+        if (!c || !c.n) return;
+        if (m.cats.indexOf(c.n) < 0) { m.cats.push(c.n); st.newCats++; }
+        var r = upsertPx(name, c.n, c.p, c.at || d.at, c.prev, c.prevAt, kind === 'paste' && !!d.guessAt);
+        if (r === 'new') st.newPx++;
+        else if (r === 'upd') st.updPx++;
+      });
+    });
+    /* 整份对齐：文件里没有的档位从下拉摘掉（只摘选项，历史记录一条不删）。
+       粘贴常是残缺片段，拿它裁下拉会误删 —— 粘贴路径不对齐。 */
+    if (kind !== 'paste') {
+      d.mills.forEach(function (sm) {
+        var seed0 = null;
+        for (var q = 0; q < SEED_MILLS.length; q++) {
+          if (SEED_MILLS[q].id === sm.id || SEED_MILLS[q].name === sm.name) { seed0 = SEED_MILLS[q]; break; }
+        }
+        var nm = sm.name || (seed0 && seed0.name);
+        if (!nm) return;
+        var mm = findMill(nm);
+        if (!mm || !Array.isArray(mm.cats)) return;
+        var keep0 = {};
+        (sm.cats || []).forEach(function (c) { if (c && c.n) keep0[c.n] = 1; });
+        var before = mm.cats.length;
+        mm.cats = mm.cats.filter(function (n) { return !!keep0[n]; });
+        if (mm.cats.length !== before) st.droppedCats = (st.droppedCats || 0) + (before - mm.cats.length);
+      });
+    }
+    state.meta = { at: st.at || state.meta.at, src: String(d.src || tag || '联网报价'),
+      kind: kind, build: String(d.build || '') };
+    return st;
+  }
+
+  /* 联网取价：?_=ts + no-store + 超时中断；失败由调用方静默降级 */
+  function fetchQuotes(opt) {
+    var o = opt || {};
+    var base = String(o.url || W.QUOTE_URL).trim();
+    if (!base) return Promise.reject(new Error('未填报价地址'));
+    if (typeof fetch !== 'function') return Promise.reject(new Error('本环境无联网能力，用内置基准价'));
+    var url = base + (base.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now();
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, W.num(o.timeout) > 0 ? W.num(o.timeout) : 12000);
+    return fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (d) {
+        if (!d || !Array.isArray(d.mills)) throw new Error('报价格式不符：缺 mills 数组');
+        return d;
+      })
+      .finally(function () { clearTimeout(timer); });
+  }
+
+  function kindLabel(k) { return KIND_LABEL[k || 'seed'] || '内置基准'; }
+
+  reset();
+
+  Object.assign(W, {
+    quote: {
+      state: state, reset: reset, fetchQuotes: fetchQuotes, applyQuotes: applyQuotes,
+      priceAt: priceAt, catRows: catRows, pxSeries: pxSeries, pxCmp: pxCmp,
+      pxSummary: pxSummary, pxCount: pxCount, pxOlder: pxOlder, upsertPx: upsertPx,
+      kindLabel: kindLabel, findMill: findMill,
+      mills: function () { return state.mills; }
+    }
+  });
+})(globalThis);
+
+/* ==== 20-car.js ==== */
+'use strict';
+/* ============================================================
+ * 20-car.js — 单车测算：木片采购（原模式二）+ 原木加工（原模式三）
+ * 口径逐字对齐生产版 calcPurchase / calcProc + carCalc 分支，
+ * 由 tools/golden.js 对现网产物 app/dist/index.html 逐字段零漂移放行。
+ * 双磅纪律：木片厂磅 wet 定采购款与运费，纸厂磅 wetMill 定结算绝干吨与预付，
+ *           差额落毛利、不单列损耗；wetMill 未填回落 wet。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT;
+  var num = W.num, dryTon = W.dryTon, vatFromGross = W.vatFromGross;
+
+  /* 结果外形与生产版 carCalc 一致（呈现层按这些键取数，不许自行推算） */
+  var COMMON_KEYS = ['mode', 'D', 'rev', 'revNet', 'outVat', 'inVat', 'vatPay', 'vatCredit',
+    'surtax', 'stamp', 'ebt', 'itax', 'net', 'items', 'svc', 'svcGross', 'svcNet', 'svcHas', 'raw',
+    'costTax', 'costIn', 'costNet', 'capNeed', 'perDryNet', 'perDryRev',
+    'vatRate', 'cashTax', 'cashRate', 'pnlRate', 'netMargin'];
+  var RESULT_KEYS = COMMON_KEYS.concat(['advWet', 'pd', 'wetBuy', 'wetMill', 'wetDiff']);
+  var RESULT_KEYS3 = COMMON_KEYS.concat(['invalid', 'chipMade', 'chipWet', 'extra']);
+
+  /* 服务费票种 → 税率：6% 一般纳税人现代服务，3%/1% 小规模，0 免税 */
+  function svcRate(ticket) {
+    var t = String(ticket == null ? '6' : ticket);
+    if (t === '6') return W.C.service;
+    if (t === '3') return W.C.small;
+    if (t === '1') return 0.01;
+    if (t === '0' || t === 'free') return 0;
+    return W.C.service;
+  }
+
+  /* 预付款该用哪个湿吨：纸厂磅优先，未填回落木片厂磅 */
+  function advWetOf(ev) {
+    var wm = num(ev && ev.wetMill), w = num(ev && ev.wet);
+    return wm > 0 ? wm : w;
+  }
+
+  /* 结算口径唯一入口：采购单恒按纸厂磅优先，其余单据按 ev.wet */
+  function settleWetOf(ev) {
+    return (ev && ev.type === 'purchase') ? advWetOf(ev) : num(ev && ev.wet);
+  }
+
+  /* 下游服务商费：我方支付、计成本、可抵进项；居间服务合同不征印花，故不进 stampBase */
+  function svcFee(ev, settings) {
+    var fee = num(ev.svcFee);
+    var rate = svcRate(ev.svcTicket);
+    var D = dryTon(settleWetOf(ev), ev.imp, ev.m);
+    var gross = D * fee;
+    var vat = vatFromGross(gross, rate);
+    return {
+      prov: ev.svcProv || '', fee: fee, D: D,
+      gross: gross, net: gross - vat, vat: vat, rate: rate,
+      ticket: ev.svcTicket || '6',
+      has: fee > 0 && gross > 0
+    };
+  }
+
+  /* 印花税基数正列举：买卖 + 运输合同净额之和；服务费合同不在税目表内 */
+  function stampBase(parts) {
+    var base = 0;
+    parts.forEach(function (v) { base += num(v); });
+    return base;
+  }
+
+  function taxBlock(costNet, revNet, vatPay, cfg) {
+    return { surtax: vatPay * cfg.surtax, stamp: stampBase([costNet, revNet]) * cfg.stamp };
+  }
+
+  function purchase(ev, settings) {
+    var cfg = W.taxCfg(settings, ev.date);
+    var wetBuy = num(ev.wet);
+    var wetMill = num(ev.wetMill) > 0 ? num(ev.wetMill) : wetBuy;
+    var D = dryTon(wetMill, ev.imp, ev.m);
+    var buyTax = wetBuy * num(ev.pw);
+    var br = W.goodsRate(ev.ticket);
+    /* 农产品收购发票是「计算抵扣」：进项 = 买价 ×9%，不是价税分离 */
+    var buyIn = ev.ticket === 'agri' ? buyTax * W.C.agriDeduct : vatFromGross(buyTax, br);
+    var frTax = num(ev.fr) * wetBuy;
+    var frIn = vatFromGross(frTax, W.C.freight);
+    var saleTax = D * num(ev.pd);
+    var outVat = vatFromGross(saleTax, cfg.chip);
+
+    var purchaseNet = buyTax - buyIn;
+    var frNet = frTax - frIn;
+    var saleNet = saleTax - outVat;
+    var SV = svcFee(ev, settings);
+    var costNet = purchaseNet + frNet + SV.net;
+    var vatPay = Math.max(0, outVat - buyIn - frIn - SV.vat);
+    var b = taxBlock(purchaseNet + frNet, saleNet, 0, cfg);
+    var surtax = vatPay * cfg.surtax, stamp = b.stamp;
+    var ebt = saleNet - costNet - surtax - stamp;
+    return {
+      type: 'purchase', D: D,
+      wetBuy: wetBuy, wetMill: wetMill, wetDiff: wetMill - wetBuy,
+      purchaseTax: buyTax, purchaseNet: purchaseNet, purchaseIn: buyIn,
+      freightTax: frTax, freightNet: frNet, freightIn: frIn,
+      saleTax: saleTax, saleNet: saleNet, outVat: outVat, inVat: buyIn + frIn + SV.vat,
+      svc: SV, svcNet: SV.net, svcVat: SV.vat,
+      vatPay: vatPay, surtax: surtax, stamp: stamp, costNet: costNet,
+      income: saleNet, ebt: ebt, itax: Math.max(0, ebt) * cfg.incomeTax, net: ebt,
+      /* 服务费月底统一付，不进单车现金流，挂应付 */
+      cash: { in: saleTax, out: buyTax + frTax, net: saleTax - buyTax - frTax },
+      cashSvc: SV.gross,
+      pendingInvoice: !ev.inv
+    };
+  }
+
+  /* 统一结果外形：派生指标一次算清，视图层不再补算任何口径 */
+  function shape(o) {
+    var costTax = 0, costIn = 0;
+    o.items.forEach(function (x) { if (x.cost) { costTax += num(x.amt); costIn += num(x.vat); } });
+    o.costTax = costTax; o.costIn = costIn; o.costNet = costTax - costIn;
+    if (o.capNeed == null) o.capNeed = costTax;
+    o.perDryNet = o.D > 0 ? o.net / o.D : 0;
+    o.perDryRev = o.D > 0 ? o.revNet / o.D : 0;
+    o.vatRate = o.revNet > 0 ? o.vatPay / o.revNet : 0;
+    o.cashTax = o.vatPay + o.surtax + o.stamp;
+    o.cashRate = o.revNet > 0 ? o.cashTax / o.revNet : 0;
+    o.pnlRate = o.revNet > 0 ? (o.surtax + o.stamp) / o.revNet : 0;
+    o.netMargin = o.revNet > 0 ? o.net / o.revNet : 0;
+    return o;
+  }
+
+  /* ---------- 原木加工（原模式三）：三段沙盒事件串起来喂两池引擎 ----------
+     发运湿吨由「原木 × 出片率」派生，不接受单填：产量 ≡ 发运量，逐项才对得上。
+     成本取池子结转额（run.costOut/vatOut），不按「投料吨 × 原木单价」重算，
+     否则同品类多批次入库后加权均价与投料价不等，成本合计与 ebt 必然差一截。 */
+  function processCar(p, st) {
+    var date = p.date || W.today();
+    var rate = num(p.rate) > 0 ? num(p.rate) : 60;
+    var useLog = num(p.logWet) > 0 ? num(p.logWet) : 0;
+    var chipWet = useLog > 0 ? useLog * rate / 100 : num(p.wet);
+    if (useLog <= 0 && chipWet > 0) useLog = chipWet / (rate / 100);
+    var svc = { svcProv: p.svcProv || '', svcFee: num(p.svcFee), svcTicket: p.svcTicket || '6' };
+    var evLog = { type: 'logIn', date: date, cat: '沙盒', mill: '沙盒厂',
+      wet: useLog, price: num(p.plog), ticket: p.logTicket || '9',
+      frLog: num(p.frLog), party: '（沙盒）', inv: 'SANDBOX' };
+    var evProc = { type: 'process', date: date, cat: '沙盒', mill: '沙盒厂',
+      use: useLog, estRate: rate, rate: rate,
+      fee: num(p.fee), feeBase: p.feeBase === 'chip' ? 'chip' : 'log',
+      owner: p.owner === 'own' ? 'own' : 'out',
+      scale: p.scale || 'small',
+      feeInvNo: p.owner === 'own' ? '' : 'SANDBOX' };
+    var evShip = { type: 'ship', date: date, cat: '沙盒', mill: '（沙盒纸厂）',
+      srcMill: '沙盒厂', wet: chipWet, imp: num(p.imp), m: num(p.m), pd: num(p.pd),
+      fr: num(p.fr3), party: '（沙盒）', inv: 'SANDBOX' };
+    Object.assign(evShip, svc);
+    var rP = W.proc.calc([evLog, evProc, evShip], st);
+    var ship = rP.ships[0] || {};
+    var run = rP.runs[0] || {};
+    var chipMade = num(run.chip);
+    var okQty = !ship.invalid && num(ship.wet) > 0;
+    var logCostOut = num(run.costOut);
+    var logVatOut = num(run.vatOut);
+    var abnCost = num(run.abnormalCost);
+    var abnVat = num(run.abnormalVat != null ? run.abnormalVat : 0);
+    /* 上游印花（入库 + 加工环节）已进 ebt 但不含在 rP.stamp 的发运部分，须单列一行 */
+    var stampUp = num(rP.stampLog) + num(rP.stampProc);
+    var cfg = W.taxCfg(st);
+    return shape({
+      mode: '3', D: dryTon(p.wet, p.imp, p.m), rev: num(ship.revTax), revNet: num(ship.rev),
+      outVat: num(rP.outVat), inVat: num(rP.inVat),
+      vatPay: num(ship.vat), vatCredit: num(ship.vatCredit),
+      surtax: num(rP.surtax), stamp: rP.stamp, ebt: rP.ebt,
+      itax: Math.max(0, rP.ebt) * cfg.incomeTax, net: rP.ebt,
+      items: [
+        { k: '原木结转成本（含原木运费）', amt: logCostOut + logVatOut, vat: logVatOut, cost: true },
+        { k: '代加工费', amt: num(run.feeAmt), vat: num(run.feeIn), cost: true },
+        { k: '木片运费', amt: num(ship.fr3), vat: vatFromGross(num(ship.fr3), W.C.freight), cost: true }
+      ].concat(num(ship.svcGross) > 0 ? [{
+        k: '下游服务费（' + ((ship.svc && ship.svc.prov) || '未指定服务商') + '）',
+        amt: num(ship.svcGross), vat: num(ship.svc && ship.svc.vat), cost: true, svc: true }] : [])
+        .concat(abnCost > 0.005 ? [{ k: '超常损耗 · 成本转出', amt: abnCost, vat: 0, cost: true, loss: true }] : [])
+        .concat(abnVat > 0.005 ? [{ k: '超常损耗 · 进项转出', amt: abnVat, vat: 0, cost: true, loss: true }] : [])
+        .concat(stampUp > 0.005 ? [{ k: '上游印花（入库/加工）', amt: stampUp, vat: 0, tax: true }] : []),
+      invalid: !okQty, chipMade: chipMade, chipWet: chipWet,
+      svc: ship.svc || null, svcGross: num(ship.svcGross), svcNet: num(ship.svcNet),
+      svcHas: num(ship.svcGross) > 0,
+      extra: { useLog: useLog, chipEst: num(run.chipEst), chipAct: num(run.chip),
+        abnormalWet: num(run.abnormalWet), abnormalCost: abnCost, abnormalVat: abnVat,
+        rate: rate, owner: p.owner === 'own' ? 'own' : 'out' },
+      raw: rP
+    });
+  }
+
+  function calcCar(p, settings) {
+    if (!p) return null;
+    var st = settings || W.settings.all();
+    var mode = String(p.mode || '2');
+    if (mode === '3') return processCar(p, st);
+    if (mode !== '2') return null;
+    var D = dryTon(num(p.wetMill) > 0 ? num(p.wetMill) : p.wet, p.imp, p.m);
+    var ev = {
+      type: 'purchase', date: p.date || W.today(),
+      wet: num(p.wet), imp: num(p.imp), m: num(p.m), wetMill: num(p.wetMill),
+      pd: num(p.pd), pw: num(p.pw), fr: num(p.fr), ticket: p.ticket || '13',
+      party: '（测算）', mill: '（测算）', inv: 'SANDBOX',
+      svcProv: p.svcProv || '', svcFee: num(p.svcFee), svcTicket: p.svcTicket || '6'
+    };
+    var r = purchase(ev, st);
+    return shape({
+      mode: '2', D: D, rev: r.saleTax, revNet: r.saleNet, outVat: r.outVat, inVat: r.inVat,
+      vatPay: r.vatPay,
+      /* 留抵按本车全部进项（采购 + 运费 + 服务费）算，自检恒等式才成立 */
+      vatCredit: Math.max(0, num(r.inVat) - num(r.outVat)),
+      surtax: r.surtax, stamp: r.stamp, ebt: r.ebt, itax: r.itax, net: r.net,
+      /* 只有真填了纸厂磅才回传 advWet，否则周转的口径标记就成了假话 */
+      advWet: num(p.wetMill) > 0 ? r.wetMill : 0, pd: num(p.pd),
+      wetBuy: r.wetBuy, wetMill: r.wetMill, wetDiff: r.wetDiff,
+      items: [
+        { k: '木片采购', amt: r.purchaseTax, vat: r.purchaseIn, cost: true },
+        { k: '运费', amt: r.freightTax, vat: r.freightIn, cost: true }
+      ].concat(r.svc.has ? [{
+        k: '下游服务费（' + (r.svc.prov || '未指定服务商') + '）',
+        amt: r.svc.gross, vat: r.svc.vat, cost: true, svc: true }] : []),
+      svc: r.svc, svcGross: r.svc.gross, svcNet: r.svc.net, svcHas: r.svc.has,
+      raw: r
+    });
+  }
+
+  Object.assign(W, {
+    car: {
+      calc: calcCar, purchase: purchase, process: processCar, shape: shape, svcFee: svcFee, svcRate: svcRate,
+      settleWetOf: settleWetOf, advWetOf: advWetOf, stampBase: stampBase, taxBlock: taxBlock,
+      RESULT_KEYS: RESULT_KEYS, RESULT_KEYS3: RESULT_KEYS3, COMMON_KEYS: COMMON_KEYS,
+      isReady: function () { return true; },
+      modeReady: function (m) { return String(m) === '2' || String(m) === '3'; }
+    }
+  });
+})(globalThis);
+
+/* ==== 21-proc.js ==== */
+'use strict';
+/* ============================================================
+ * 21-proc.js — 原木加工两池引擎（逐字移植自生产版 20-engine.js）
+ * 覆盖范围：原木入库 logIn → 加工 process → 发运 ship 三段事件滚动建池。
+ * 测算线只传沙盒三事件、不传 archives，因此参考出片率恒由事件自带 rate 命中。
+ * 任何口径改动必须先改生产版再原样搬过来，golden 逐字段对数放行。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT;
+  var num = W.num, dryTon = W.dryTon;
+  var vatFromGross = W.vatFromGross, sum = W.sum;
+  var C = W.C;
+  var taxCfg = W.taxCfg, logRate = W.logRate, procFeeRate = W.procFeeRate;
+  var stampBase = W.car.stampBase, svcFee = W.car.svcFee;
+
+  /* 参考出片率唯一入口：事件 rate → estRate → 档案（测算线无档案）→ 0（产片量待定） */
+  function procRefRate(x, archives) {
+    if (!x) return 0;
+    var r = num(x.rate);
+    if (r > 0) return r;
+    var e = num(x.estRate);
+    if (e > 0) return e;
+    if (archives && W.refRateAt) {
+      var row = W.refRateAt(archives, x.mill, x.cat, x.date);
+      if (row && num(row.rate) > 0) return num(row.rate);
+    }
+    return 0;
+  }
+  W.procRefRate = procRefRate;
+
+  /* 发运跨池顺序扣减：先扣自身 key 池，再按结存从大到小扣同品类其余池，各自加权单价结转 */
+  function chipShipTake(chipPools, cat, mill, wet, strict) {
+    var c = W.chipCat(cat) || '历史未分类';
+    var need = num(wet);
+    var ownKey = JSON.stringify([c, mill || '历史未指定加工厂']);
+    var keys = Object.keys(chipPools).filter(function (k) {
+      var dim; try { dim = JSON.parse(k); } catch (e) { return false; }
+      return W.chipCat(dim[0]) === c && (!strict || dim[1] === (mill || '历史未指定加工厂'));
+    });
+    keys.sort(function (a, b) {
+      if (a === ownKey) return -1;
+      if (b === ownKey) return 1;
+      return (num(chipPools[b].wet) - num(chipPools[a].wet)) || (a < b ? -1 : a > b ? 1 : 0);
+    });
+    var total = 0;
+    keys.forEach(function (k) { total += num(chipPools[k].wet); });
+    if (!(need > 0) || need > total + 0.000001) {
+      return { ok: false, poolWet: total, cost: 0, vat: 0, take: 0, sources: [] };
+    }
+    var rem = need, cost = 0, vat = 0, sources = [];
+    keys.forEach(function (k) {
+      if (!(rem > 0.000000001)) return;
+      var p = chipPools[k], pw = num(p.wet);
+      if (!(pw > 0)) return;
+      var t = Math.min(rem, pw), cOut, vOut;
+      if (t >= pw - 0.000000001) {
+        t = pw; cOut = num(p.net); vOut = num(p.vat);
+      } else {
+        cOut = t * (p.net / pw); vOut = t * (p.vat / pw);
+      }
+      p.wet = pw - t; p.net = num(p.net) - cOut; p.vat = num(p.vat) - vOut;
+      p.outputWet += t;
+      var dim = JSON.parse(k);
+      sources.push({ mill: dim[1], cat: dim[0], wet: t, cost: cOut, vat: vOut });
+      cost += cOut; vat += vOut; rem -= t;
+    });
+    return { ok: true, poolWet: total, cost: cost, vat: vat, take: need, sources: sources };
+  }
+
+  /* 超发缺口进 pool.over 独立子账，池体 wet/net/vat 只承载真实产量结转；
+     缺口按池均价（池空退调用方给的原木池均价）暂估成本，绝不为 0 */
+  function chipShipTakeForce(chipPools, cat, mill, wet, strict, fbNet, fbVat) {
+    var c = W.chipCat(cat) || '历史未分类';
+    var need = num(wet);
+    var out = { ok: false, poolWet: 0, cost: 0, vat: 0, take: 0, sources: [],
+      overWet: 0, estCost: 0, estVat: 0, over: false };
+    if (!(need > 0)) return out;
+    var keys = Object.keys(chipPools).filter(function (k) {
+      var dim; try { dim = JSON.parse(k); } catch (e) { return false; }
+      return W.chipCat(dim[0]) === c && (!strict || dim[1] === (mill || '历史未指定加工厂'));
+    });
+    var total = 0, tNet = 0, tVat = 0;
+    keys.forEach(function (k) {
+      var p = chipPools[k];
+      if (!(num(p.wet) > 0)) return;
+      total += num(p.wet); tNet += num(p.net); tVat += num(p.vat);
+    });
+    out.poolWet = total;
+    var takeWet = Math.min(need, total);
+    var cost = 0, vat = 0, sources = [];
+    if (takeWet > 0.000000001) {
+      var tk = chipShipTake(chipPools, cat, mill, takeWet, strict);
+      cost = num(tk.cost); vat = num(tk.vat);
+      sources = tk.sources ? tk.sources.slice() : [];
+    }
+    var rem = need - takeWet;
+    var estCost = 0, estVat = 0;
+    if (rem > 0.000000001) {
+      var uNet = total > 0 ? tNet / total : num(fbNet);
+      var uVat = total > 0 ? tVat / total : num(fbVat);
+      var key = JSON.stringify([c, mill || '历史未指定加工厂']);
+      var p = chipPools[key];
+      if (!p) {
+        p = chipPools[key] = { wet: 0, net: 0, vat: 0, inputWet: 0, outputWet: 0, logWetBasis: 0 };
+      }
+      if (!p.over) p.over = { wet: 0, net: 0, vat: 0 };
+      p.over.wet = num(p.over.wet) + rem;
+      p.over.net = num(p.over.net) - rem * uNet;
+      p.over.vat = num(p.over.vat) - rem * uVat;
+      p.outputWet = num(p.outputWet) + rem;
+      estCost = rem * uNet; estVat = rem * uVat;
+      sources.push({ mill: mill || '历史未指定加工厂', cat: c, wet: rem,
+        cost: estCost, vat: estVat, over: true });
+    }
+    out.ok = need > 0 && (takeWet > 0.000000001 || rem > 0.000000001);
+    out.cost = cost + estCost; out.vat = vat + estVat; out.take = need;
+    out.sources = sources;
+    out.overWet = rem > 0.000000001 ? rem : 0;
+    out.estCost = estCost; out.estVat = estVat;
+    out.over = out.overWet > 0;
+    return out;
+  }
+
+  /* 某品类（可限来源厂）当前正结存合计；负结存是超发待核的账，不算可发量 */
+  function poolWetOf(chipPools, cat, mill) {
+    var c = W.chipCat(cat) || '历史未分类';
+    var s = 0;
+    Object.keys(chipPools).forEach(function (k) {
+      var dim; try { dim = JSON.parse(k); } catch (e) { return; }
+      if (W.chipCat(dim[0]) !== c) return;
+      if (mill && dim[1] !== mill) return;
+      var w = num(chipPools[k].wet);
+      if (w > 0) s += w;
+    });
+    return s;
+  }
+
+  function calcProc(events, settings, archives) {
+    var cfg = taxCfg(settings);
+    var logPools = {}, chipPools = {}, ev = [];
+    var pendLog = { cnt: 0, wet: 0, net: 0, vat: 0 };
+    var pendFee = { cnt: 0, amt: 0, vat: 0 };
+    var ownFee = { cnt: 0, amt: 0 };
+    var tolSum = { cnt: 0, wet: 0, cost: 0, vat: 0 };
+    var pendRate = { cnt: 0, wet: 0 };
+
+    var sorted = (events || []).filter(function (e) { return e && !e.reversed && !e.reversalOf; });
+    sorted.forEach(function (x, i) {
+      ev.push({ t: x.type, i: i, d: x.date || '', x: x });
+    });
+    var order = { logIn: 0, process: 1, ship: 2 };
+    ev.sort(function (a, b) {
+      return a.d < b.d ? -1 : a.d > b.d ? 1 : (order[a.t] - order[b.t]) || (a.i - b.i);
+    });
+
+    function pool(map, cat, mill) {
+      var k = JSON.stringify([cat || '历史未分类', mill || '历史未指定加工厂']);
+      if (!map[k]) map[k] = { wet: 0, net: 0, vat: 0, inputWet: 0, outputWet: 0, logWetBasis: 0, pendingUse: 0 };
+      return map[k];
+    }
+    function totalPools(map) {
+      var out = { wet: 0, net: 0, vat: 0, inputWet: 0, outputWet: 0, logWetBasis: 0,
+        pendingUse: 0 };
+      Object.keys(map).forEach(function (k) {
+        ['wet', 'net', 'vat', 'inputWet', 'outputWet', 'logWetBasis',
+          'pendingUse'].forEach(function (f) {
+          out[f] += num(map[k][f]);
+        });
+        var o = map[k].over;
+        if (o) {
+          if (!out.over) out.over = { wet: 0, net: 0, vat: 0 };
+          out.over.wet += num(o.wet); out.over.net += num(o.net); out.over.vat += num(o.vat);
+        }
+      });
+      return out;
+    }
+
+    var lots = [], runs = [], ships = [], totalFeeNet = 0, totalFreightNet = 0;
+    var totalVatCredit = 0;
+    var outVatAll = 0, inVatAll = 0;
+    var inLog = 0, inLogFr = 0, inProc = 0, inShipFr = 0;
+    var stampLog = 0, stampProc = 0, stampShip = 0;
+    var stTrade = 0, stFreight = 0, stContract = 0;
+    var ar = 0;
+    var apLog = 0, apFee = 0, apFr = 0;
+    var arByMill = {}, apByParty = {};
+    function addAr(mill, amt) {
+      if (!(amt > 0)) return;
+      ar += amt;
+      var k = mill || '未指定纸厂';
+      arByMill[k] = (arByMill[k] || 0) + amt;
+    }
+    function addAp(party, amt, kind) {
+      if (!(amt > 0)) return;
+      var k = party || '未指定往来方';
+      if (!apByParty[k]) apByParty[k] = { party: k, amt: 0, log: 0, fee: 0, fr: 0, svc: 0 };
+      apByParty[k].amt += amt;
+      apByParty[k][kind] += amt;
+    }
+    ev.forEach(function (e) {
+      var x = e.x;
+      if (e.t === 'logIn') {
+        var cat = x.cat, mill = x.mill;
+        var lp = pool(logPools, cat, mill), wet = num(x.wet), amt = wet * num(x.price);
+        var rate = logRate(x.ticket);
+        var inn = vatFromGross(amt, rate);
+        var frAmt = wet * num(x.frLog), frIn = vatFromGross(frAmt, C.freight);
+        var netIn = (amt - inn) + (frAmt - frIn);
+        lp.wet += wet; lp.net += netIn; lp.vat += inn + frIn; lp.inputWet += wet;
+        inLog += inn; inLogFr += frIn;
+        if (!x.inv) { pendLog.cnt++; pendLog.wet += wet; pendLog.net += netIn; pendLog.vat += inn + frIn; }
+        var stLogTrade = stampBase([amt - inn]) * cfg.stamp;
+        var stLogFr = stampBase([frAmt - frIn]) * cfg.stamp;
+        var stLog = stLogTrade + stLogFr;
+        stampLog += stLog;
+        stTrade += stLogTrade; stFreight += stLogFr;
+        lots.push({ x: x, wet: wet, amt: amt, net: netIn, vat: inn + frIn, cat: cat, mill: mill, stamp: stLog });
+        addAp(x.party, amt, 'log');
+        addAp(x.party, frAmt, 'fr');
+      } else if (e.t === 'process') {
+        var rc = x.cat, rm = x.mill, dm = x.mill;
+        var outCat = W.chipCat(String(x.outCat || '').trim() || rc);
+        var lp2 = pool(logPools, rc, rm), cp2 = pool(chipPools, outCat, dm);
+        var refRate = procRefRate(x, archives);
+        var rateSrc = num(x.rate) > 0 ? 'event'
+          : (num(x.estRate) > 0 ? 'est'
+            : (refRate > 0 ? 'archive' : 'none'));
+        var use = num(x.use);
+        if (!(use > 0) || use > lp2.wet - num(lp2.pendingUse) + 0.000001) {
+          runs.push({ x: x, use: 0, chip: 0, invalid: 1, cat: rc, mill: dm });
+          return;
+        }
+        if (!(refRate > 0)) {
+          pendRate.cnt++; pendRate.wet += use;
+          lp2.pendingUse = num(lp2.pendingUse) + use;
+          var pFee = num(x.fee);
+          var pByChip = x.feeBase === 'chip';
+          var pFeeAmt = use * pFee;
+          var pOwner = x.owner === 'own' ? 'own' : 'out';
+          var pFr = pOwner === 'own' ? 0 : procFeeRate(x.scale, x.date, cfg);
+          var pFeeIn = vatFromGross(pFeeAmt, pFr), pFeeNet = pFeeAmt - pFeeIn;
+          totalFeeNet += pFeeNet;
+          if (pOwner !== 'own') inProc += pFeeIn;
+          if (pOwner === 'own') { ownFee.cnt++; ownFee.amt += pFeeNet; }
+          else if (!x.feeInvNo) { pendFee.cnt++; pendFee.amt += pFeeAmt; pendFee.vat += pFeeIn; }
+          var pSt = pOwner === 'own' ? 0 : stampBase([pFeeNet]) * cfg.stamp;
+          stampProc += pSt; stContract += pSt;
+          if (pOwner !== 'own') addAp(rm, pFeeAmt, 'fee');
+          runs.push({ x: x, use: 0, plannedUse: use, chip: 0, chipEst: 0,
+            pending: 1, feeSettled: pByChip ? 0 : 1,
+            refRate: 0, rateSrc: 'none',
+            feeAmt: pFeeAmt, feeIn: pFeeIn, feeNet: pFeeNet, feeRate: pFr,
+            feeBaseUsed: 'log',
+            owner: pOwner, rateWait: pByChip ? 1 : 0, stamp: pSt,
+            cat: rc, mill: dm });
+          return;
+        }
+        var uNet = lp2.wet > 0 ? lp2.net / lp2.wet : 0, uVat = lp2.wet > 0 ? lp2.vat / lp2.wet : 0;
+        var cOut = use * uNet, vOut = use * uVat;
+        lp2.wet -= use; lp2.net -= cOut; lp2.vat -= vOut; lp2.outputWet += use;
+        var chipEst = use * refRate / 100;
+        var chip = chipEst;
+        var short_ = 0;
+        var tolWet = chipEst * cfg.tolRate / 100;
+        var abnormalWet = short_ > tolWet ? short_ - tolWet : 0;
+        var feeBaseUsed = x.feeBase === 'chip' ? 'chip' : 'log';
+        var feeAmt = (feeBaseUsed === 'chip' ? chip : use) * num(x.fee);
+        var owner = x.owner === 'own' ? 'own' : 'out';
+        var fr = owner === 'own' ? 0 : procFeeRate(x.scale, x.date, cfg);
+        var feeIn = vatFromGross(feeAmt, fr), feeNet = feeAmt - feeIn;
+        totalFeeNet += feeNet;
+        if (owner !== 'own') inProc += feeIn;
+        var unitAll = (cOut + feeNet) / (chipEst > 0 ? chipEst : 1);
+        var abnormalCost = abnormalWet * unitAll;
+        var unitVat = (vOut + feeIn) / (chipEst > 0 ? chipEst : 1);
+        var abnormalVat = abnormalWet * unitVat;
+        cp2.wet += chip; cp2.net += cOut + feeNet - abnormalCost; cp2.vat += vOut + feeIn - abnormalVat;
+        cp2.inputWet += chip; cp2.logWetBasis += use;
+        if (owner === 'own') { ownFee.cnt++; ownFee.amt += feeNet; }
+        else if (!x.feeInvNo) { pendFee.cnt++; pendFee.amt += feeAmt; pendFee.vat += feeIn; }
+        if (abnormalWet > 0) { tolSum.cnt++; tolSum.wet += abnormalWet; tolSum.cost += abnormalCost; tolSum.vat += abnormalVat; }
+        var stProc = owner === 'own' ? 0 : stampBase([feeNet]) * cfg.stamp;
+        stampProc += stProc; stContract += stProc;
+        if (owner !== 'own') addAp(rm, feeAmt, 'fee');
+        runs.push({ x: x, use: use, chip: chip, chipEst: chipEst,
+          refRate: refRate, rateSrc: rateSrc, estRate: refRate, actRate: refRate,
+          abnormalWet: abnormalWet, abnormalCost: abnormalCost, abnormalVat: abnormalVat,
+          costOut: cOut, vatOut: vOut,
+          owner: owner, feeRate: fr, feeBaseUsed: feeBaseUsed,
+          feeAmt: feeAmt, feeIn: feeIn, feeNet: feeNet, rateWait: 0,
+          stamp: stProc, cost: cOut + feeNet, cat: rc, mill: dm });
+      } else if (e.t === 'ship') {
+        var wet3 = num(x.wet);
+        var strictM = !!x.srcMill;
+        var hasFeed = !strictM, feedWet = 0;
+        if (strictM) {
+          runs.forEach(function (r) {
+            if (r.invalid || !r.x) return;
+            if ((r.mill || '') !== x.srcMill) return;
+            hasFeed = true;
+            feedWet += num(r.plannedUse || r.use);
+          });
+        }
+        var fbNet = 0, fbVat = 0;
+        var wantChip = W.chipCat(x.cat), srcM = x.srcMill || '';
+        var tw = 0, tn = 0, tv = 0, mw = 0, mn = 0, mv = 0;
+        Object.keys(logPools).forEach(function (k) {
+          var dim; try { dim = JSON.parse(k); } catch (er) { return; }
+          if (W.chipCat(dim[0]) !== wantChip) return;
+          tw += num(logPools[k].wet); tn += num(logPools[k].net); tv += num(logPools[k].vat);
+          if (srcM && dim[1] === srcM) {
+            mw += num(logPools[k].wet); mn += num(logPools[k].net); mv += num(logPools[k].vat);
+          }
+        });
+        if (mw > 0) { fbNet = mn / mw; fbVat = mv / mw; }
+        else if (tw > 0) { fbNet = tn / tw; fbVat = tv / tw; }
+        var tk;
+        if ((strictM && !hasFeed) || (!strictM && !(wet3 > 0 && wet3 <= poolWetOf(chipPools, x.cat, null) + 0.000001))) {
+          ships.push({ x: x, wet: 0, D: 0, rev: 0, cost: 0, ebt: 0,
+            pending: 1, invalid: 1, cat: x.cat, mill: x.mill, poolWet: 0,
+            need: wet3, short: wet3 });
+          return;
+        }
+        tk = strictM
+          ? chipShipTakeForce(chipPools, x.cat, x.srcMill, wet3, true, fbNet, fbVat)
+          : chipShipTake(chipPools, x.cat, x.mill, wet3, false);
+        var c2 = tk.cost, v2 = tk.vat;
+        var overWet = num(tk.overWet), estCost = num(tk.estCost), estVat = num(tk.estVat);
+        var D = dryTon(wet3, x.imp, x.m), revTax = D * num(x.pd);
+        var outVat = vatFromGross(revTax, cfg.chip), revNet = revTax - outVat;
+        var frAmt3 = wet3 * num(x.fr), frIn3 = vatFromGross(frAmt3, C.freight);
+        var SV3 = svcFee(x, settings);
+        totalFreightNet += frAmt3 - frIn3;
+        outVatAll += outVat; inVatAll += v2 + frIn3 + SV3.vat;
+        inShipFr += frIn3;
+        var costNet = c2 + frAmt3 - frIn3 + SV3.net, costIn = v2 + frIn3 + SV3.vat;
+        var vatPay = Math.max(0, outVat - costIn);
+        var vatCredit = Math.max(0, costIn - outVat);
+        totalVatCredit += vatCredit;
+        var stShipTrade = stampBase([revNet]) * cfg.stamp;
+        var stShipFr = stampBase([frAmt3 - frIn3]) * cfg.stamp;
+        var stShip = stShipTrade + stShipFr;
+        stampShip += stShip;
+        stTrade += stShipTrade; stFreight += stShipFr;
+        var ebt = revNet - costNet - vatPay * cfg.surtax - stShip;
+        ships.push({ x: x, wet: wet3, D: D, rev: revNet, cost: costNet, carry: c2,
+          fr3: frAmt3, frNet: frAmt3 - frIn3, svc: SV3, svcNet: SV3.net, svcGross: SV3.gross,
+          vat: vatPay, surtax: vatPay * cfg.surtax, stamp: stShip,
+          ebt: ebt, cat: x.cat, mill: x.mill, srcMill: x.srcMill || '',
+          sources: tk.sources || [], revTax: revTax, vatCredit: vatCredit, pendingInvoice: !x.inv,
+          overWet: overWet, estCost: estCost, estVat: estVat,
+          costEstimated: overWet > 0 });
+        addAr(x.mill, revTax);
+        addAp(x.party, frAmt3, 'fr');
+        if (SV3.gross > 0) addAp(x.svcProv || '（未指定服务商）', SV3.gross, 'svc');
+      } else if (e.t === 'channel' || e.t === 'purchase') {
+        var SVm = svcFee(x, settings);
+        if (SVm.gross > 0) addAp(x.svcProv || '（未指定服务商）', SVm.gross, 'svc');
+      }
+    });
+
+    var lp = totalPools(logPools), cp = totalPools(chipPools);
+    var stampAll = stampLog + stampProc + stampShip;
+    var rev = sum(ships, 'rev');
+    var tolLoss = tolSum.cost + (tolSum.vat || 0);
+    var ebt = sum(ships, 'ebt') - stampLog - stampProc - tolLoss;
+    var res = {
+      lp: lp, cp: cp, logPools: logPools, chipPools: chipPools,
+      pendLog: pendLog, pendFee: pendFee, ownFee: ownFee, tolSum: tolSum, pendRate: pendRate,
+      lots: lots, runs: runs, ships: ships,
+      buyWet: sum(lots, 'wet'), useWet: sum(runs.filter(function (r) { return !r.invalid; }), 'use'),
+      makeWet: sum(runs, 'chip'), shipWet: sum(ships, 'wet'), dry: sum(ships, 'D'),
+      rev: rev, cost: sum(ships, 'cost'), totalFeeNet: totalFeeNet, totalFreightNet: totalFreightNet,
+      ebt: ebt, vatPay: sum(ships, 'vat'), surtax: sum(ships, 'surtax'), stamp: stampAll,
+      stampLog: stampLog, stampProc: stampProc, stampShip: stampShip,
+      stampByKind: { trade: stTrade, freight: stFreight, contract: stContract },
+      outVat: outVatAll, inVat: inVatAll,
+      inByTicket: { log: inLog, logFr: inLogFr, proc: inProc, shipFr: inShipFr },
+      tolLoss: tolLoss,
+      ar: ar, arByMill: arByMill, apByParty: apByParty, ap: apLog + apFee + apFr,
+      apLog: apLog, apFee: apFee, apFr: apFr, vatCredit: totalVatCredit
+    };
+    var pendFeeNet = 0, pendFeeSettledNet = 0, pendFeeWaitNet = 0;
+    runs.forEach(function (r) {
+      if (!r.pending) return;
+      pendFeeNet += num(r.feeNet);
+      if (r.feeSettled === 1) pendFeeSettledNet += num(r.feeNet);
+      else pendFeeWaitNet += num(r.feeNet);
+    });
+    res.pendFeeNet = pendFeeNet;
+    res.pendFeeSettledNet = pendFeeSettledNet;
+    res.pendFeeWaitNet = pendFeeWaitNet;
+    res.audit = {
+      left: sum(lots, 'net') + totalFeeNet + totalFreightNet,
+      right: lp.net + cp.net + num(cp.over && cp.over.net) + sum(ships, 'cost') + tolSum.cost + pendFeeNet
+    };
+    return res;
+  }
+
+  Object.assign(W, {
+    proc: { calc: calcProc, chipShipTake: chipShipTake, chipShipTakeForce: chipShipTakeForce,
+      poolWetOf: poolWetOf, procRefRate: procRefRate }
+  });
+})(globalThis);
+
+/* ==== 30-breakeven.js ==== */
+'use strict';
+/* ============================================================
+ * 30-breakeven.js — 保本反算（功能按钮触发）
+ * 二分法直接代回 carCalc：保本价代回去净利必须真是 0。
+ * 线性近似（D/1.13）只是首项 —— 纸厂价一动，销项、附加、印花全跟着动，
+ * 斜率不是常数，所以不许用近似值出保本价。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT;
+  var num = W.num;
+
+  var LEVERS = {
+    '2': { key: 'pd', name: '纸厂价', lo: 1, unit: '元/绝干吨' },
+    '3': { key: 'pd', name: '纸厂价', lo: 1, unit: '元/绝干吨' }
+  };
+
+  /* 净利对杠杆是否真的敏感（斜率≈0 时保本价没有意义） */
+  function hasSlope(p, settings, key) {
+    var cur = num(p[key]) || (key === 'pd' ? 1000 : 50);
+    var a = Object.assign({}, p); a[key] = cur;
+    var b = Object.assign({}, p); b[key] = cur * 1.2 + 1;
+    try {
+      var ra = W.car.calc(a, settings), rb = W.car.calc(b, settings);
+      if (!ra || !rb) return false;
+      return Math.abs(ra.net - rb.net) > 1;
+    } catch (e) { return false; }
+  }
+
+  /* 单调递增才有解区间；两端同号则无解 */
+  function bisectNet(p, settings, key, lo, hi) {
+    var probe = Object.assign({}, p); probe[key] = lo;
+    var nLo;
+    try { var rLo = W.car.calc(probe, settings); if (!rLo) return null; nLo = rLo.net; } catch (e) { return null; }
+    var probeH = Object.assign({}, p); probeH[key] = hi;
+    var nHi;
+    try { var rHi = W.car.calc(probeH, settings); if (!rHi) return null; nHi = rHi.net; } catch (e2) { return null; }
+    if (nLo > nHi) return null;
+    if (nHi < 0) return { none: true, needMore: true, at: hi };
+    if (nLo >= 0) return { none: true, at: lo };
+    for (var i = 0; i < 60; i++) {
+      var mid = (lo + hi) / 2;
+      var pr = Object.assign({}, p); pr[key] = mid;
+      var n;
+      try { var rr = W.car.calc(pr, settings); if (!rr) return null; n = rr.net; } catch (e3) { return null; }
+      if (n < 0) lo = mid; else hi = mid;
+    }
+    return { at: (lo + hi) / 2, none: false };
+  }
+
+  /* 返回给呈现层的对象：present=false 时 why 说明为什么给不出保本价 */
+  function solve(p, settings) {
+    var st = settings || W.settings.all();
+    var lv = LEVERS[String(p && p.mode || '2')];
+    if (!p || !lv) return { present: false, why: '本档位尚无保本杠杆。' };
+    var r = W.car.calc(p, st);
+    if (!r) return { present: false, why: '先把参数填全。' };
+    var ok = r.D > 0 && r.revNet > 0;
+    var now = num(p[lv.key]);
+    var out = { key: lv.key, name: lv.name, unit: lv.unit, now: now, D: r.D,
+      net: r.net, revNet: r.revNet, perDryNet: r.perDryNet,
+      margin: ok && r.revNet > 0 ? r.net / r.revNet : 0,
+      present: false, be: 0, gap: 0, slopeOk: false, tolPct: 0 };
+    if (!ok) { out.why = '填完湿吨、含水率与价格后，这里给出保本价与安全边际。'; return out; }
+    var slopeOk = hasSlope(p, st, lv.key);
+    out.slopeOk = slopeOk;
+    if (!slopeOk) { out.why = '本档位净利对' + lv.name + '不敏感，无法反算保本' + lv.name + '。'; return out; }
+    var res = bisectNet(p, st, lv.key, lv.lo, Math.max(2000, now * 2 + 1000));
+    out.res = res;
+    if (!res) { out.why = '在当前区间内净利不单调，保本' + lv.name + '无法定位。'; return out; }
+    if (res.none) {
+      out.why = res.needMore
+        ? '即便' + lv.name + '加到 ' + W.money2(res.at) + ' 仍然亏损，本车无法保本。'
+        : '保本' + lv.name + '低于 ' + W.money2(res.at) + '：本车净利恒正，价格怎么跌都不亏。';
+      out.none = true;
+      return out;
+    }
+    out.present = true;
+    out.be = res.at;
+    out.gap = now - res.at;
+    out.tolPct = now > 0 ? out.gap / now : 0;
+    /* 自检：保本价代回去净利应真的归零 */
+    var probe = Object.assign({}, p); probe[lv.key] = res.at;
+    var rr = W.car.calc(probe, st);
+    out.residual = rr ? rr.net : NaN;
+    return out;
+  }
+
+  Object.assign(W, { breakEven: { solve: solve, bisectNet: bisectNet, hasSlope: hasSlope, LEVERS: LEVERS } });
+})(globalThis);
+
+/* ==== 40-turn.js ==== */
+'use strict';
+/* ============================================================
+ * 40-turn.js — 资金周转（功能按钮触发，单利口径）
+ * ★本软件只有单利：每轮利润当期抽走、本金恒定。
+ *   复利开关在函数签名上根本不存在，不做可选口径。
+ * 逐日模拟与生产版同源：手上够几整车的钱就发几整车，绝不发半车。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT;
+  var num = W.num;
+
+  var DEFAULTS = { cap: 0, upDays: 0, transitDays: 0, preDay: 0, labDays: 0,
+    tailDays: 0, collectDays: 0, activeDays: 300, realCap: 0, rate: 0 };
+
+  /* 自然月切分：首档到今天月底，之后每个日历月一档，末档截到第 days 天。
+     labels 给真实区间，视图层不许拿「第几天」自己加日期（跨月会错位）。 */
+  function monthSpans(days, from) {
+    var base = from ? new Date(from + 'T12:00:00Z') : new Date();
+    var ends = [], spans = [], labels = [];
+    var cur = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), 12));
+    function daysInMonth(y, m) { return new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); }
+    function md(d) { return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
+    function at(offset) {
+      var d = new Date(cur.getTime());
+      d.setUTCDate(d.getUTCDate() + offset);
+      return d;
+    }
+    var firstEnd = daysInMonth(cur.getUTCFullYear(), cur.getUTCMonth()) - cur.getUTCDate() + 1;
+    if (firstEnd >= days) {
+      return { ends: [days], spans: [days], labels: [md(at(0)) + '–' + md(at(days - 1))], start: 1 };
+    }
+    ends.push(firstEnd); spans.push(firstEnd);
+    labels.push(md(at(0)) + '–' + md(at(firstEnd - 1)));
+    var acc = firstEnd, cursor = firstEnd;
+    var y = cur.getUTCFullYear(), m = cur.getUTCMonth() + 1;
+    while (acc < days) {
+      if (m > 11) { m = 0; y++; }
+      var take = Math.min(daysInMonth(y, m), days - acc);
+      labels.push(md(at(cursor)) + '–' + md(at(cursor + take - 1)));
+      acc += take; cursor += take;
+      ends.push(acc); spans.push(take);
+      m++;
+    }
+    return { ends: ends, spans: spans, labels: labels, start: 1 };
+  }
+
+  /* 逐日模拟。step 传自然月末日序号数组，回传 rows 就是月表行。
+     回款分两档：d+t1 只回预付款 adv，其余（含当期利润）到 d+T 才到账。 */
+  function daySim(M, C, net, adv, t1, T, calDays, opDays, realCap, step) {
+    M = Math.max(0, num(M)); C = Math.max(0, num(C));
+    var days = Math.max(1, Math.round(calDays));
+    var ops = Math.max(0, Math.min(days, Math.round(opDays)));
+    var t1i = Math.max(1, Math.round(t1)), Ti = Math.max(t1i + 1, Math.round(T));
+    var capQ = realCap > 0 ? Math.max(1, Math.floor(realCap + 1e-9)) : 0;
+    var isOp = function (d) { return ops >= days ? true : (Math.floor(d * ops / days) > Math.floor((d - 1) * ops / days)); };
+    var cash = M, pending = 0, full = 0, all = 0;
+    var cars = 0, profit = 0, capAt = 0, maxQ = 0, peak = 0, peakFull = 0, peakAll = 0;
+    var inFlow = {}, fullDue = {}, allDue = {}, rows = [], daily = [];
+    var rowStart = M, rowCars = 0;
+    var stSet = Array.isArray(step) ? new Set(step) : null;
+    var stN = stSet ? 0 : Math.max(0, num(step));
+    var hit = stSet ? function (d) { return stSet.has(d); }
+      : function (d) { return stN > 0 && (d % stN === 0 || d === days); };
+    for (var d = 1; d <= days; d++) {
+      var got = inFlow[d] || 0; cash += got; pending -= got; delete inFlow[d];
+      var fdec = fullDue[d] || 0; full -= fdec; delete fullDue[d];
+      var adec = allDue[d] || 0; all -= adec; delete allDue[d];
+      var n = 0;
+      if (isOp(d)) {
+        n = C > 0 ? Math.floor(cash / C + 1e-9) : 0;
+        if (capQ > 0 && n > capQ) { n = capQ; if (!capAt) capAt = d; }
+        if (n > 0) {
+          cash -= n * C;
+          cars += n; profit += n * net;
+          /* 单利：回到账上的只有本金 C，当期利润抽走不再投入 */
+          var back = n * C;
+          pending += back;
+          inFlow[d + t1i] = (inFlow[d + t1i] || 0) + n * adv;
+          inFlow[d + Ti] = (inFlow[d + Ti] || 0) + (back - n * adv);
+          fullDue[d + t1i] = (fullDue[d + t1i] || 0) + n;
+          allDue[d + Ti] = (allDue[d + Ti] || 0) + n;
+          full += n; all += n;
+        }
+        if (n > maxQ) maxQ = n;
+      }
+      daily.push(n);
+      rowCars += n;
+      if (pending > peak) peak = pending;
+      if (full > peakFull) peakFull = full;
+      if (all > peakAll) peakAll = all;
+      if (hit(d)) {
+        var value = cash + Math.max(0, pending);
+        var last = rows[rows.length - 1];
+        /* 单利下本金恒定，期末可用资金总回到 M 附近，只有「在途占用」能看出钱锁在哪 */
+        var pk = { to: d, start: rowStart, end: value, cars: rowCars, cumProfit: profit, lock: Math.max(0, pending), cashAvail: cash };
+        if (d === days && last && (d - last.to) < stN) {
+          last.to = d; last.end = value; last.cars += rowCars;
+          last.cumProfit = profit; last.lock = pk.lock; last.cashAvail = pk.cashAvail;
+        } else rows.push(pk);
+        rowStart = value; rowCars = 0;
+      }
+    }
+    return { cars: cars, profit: profit, cash: cash, pending: pending,
+      peak: peak, peakFull: peakFull, peakAll: peakAll, maxQ: maxQ, capAt: capAt,
+      rows: rows, daily: daily, end: cash + Math.max(0, pending) };
+  }
+
+  /* 周转主函数：f 是周转区参数（cap 已换算成元），base 是单车测算结果 */
+  function turn(f, base) {
+    f = f || {}; base = base || {};
+    var st = W.settings.all();
+    var M = Math.max(0, num(f.cap));
+    var C = Math.max(0, num(base.capNeed != null ? base.capNeed : base.costTax));
+    var net = num(base.net);
+    var dUp = Math.max(0, num(f.upDays));
+    var dTr = Math.max(0, num(f.transitDays));
+    var preDay = Math.max(0, Math.min(3, Math.round(num(f.preDay))));
+    var dLab = Math.max(0, num(f.labDays));
+    var dTail = Math.max(0, num(f.tailDays));
+    var dCo = Math.max(0, num(f.collectDays));
+    var seq = dLab + dTail + dCo;
+    var dMl = Math.max(0.5, seq);
+    var t1 = Math.max(0.5, dUp + dTr + preDay);
+    var T = Math.max(t1 + 0.5, dUp + dTr + dMl);
+    var tap = Math.max(0, T - t1);
+    var realCap = Math.max(0, num(f.realCapDay));
+    var r = Math.max(0, num(f.rate)) / 100;
+    var adClamp = num(f.activeDays) > 0 ? num(f.activeDays) : 288;
+    var D = Math.max(1, Math.min(365, adClamp));
+
+    var m = num(base.moist != null ? base.moist : f.moist);
+    m = Math.min(0.95, Math.max(0.01, m > 1 ? m / 100 : m));
+
+    /* 预付款 = 磅单湿吨 × preMoist% × 厂价 × prePct%；缺磅单才按 cov 反推 */
+    var pm = Math.max(1, Math.min(100, num(f.preMoist || st.preMoist) > 0 ? num(f.preMoist || st.preMoist) : 50)) / 100;
+    var pp = Math.max(1, Math.min(100, num(f.prePct || st.prePct) > 0 ? num(f.prePct || st.prePct) : 80)) / 100;
+    var cov = (pm * pp) / Math.max(0.05, 1 - m);
+    var rev = num(base.rev) > 0 ? num(base.rev) : (C > 0 ? C / 0.9 : 0);
+    var advWet = num(base.advWet), advPd = num(base.pd);
+    var adv = (advWet > 0 && advPd > 0) ? advWet * pm * advPd * pp : Math.max(0, rev * cov);
+    var rest = Math.max(0, rev - adv);
+    var gap = Math.max(0, C - adv);
+    var I = C * t1 + gap * tap;
+
+    var o = { M: M, C: C, net: net, T: T, t1: t1, tap: tap, dUp: dUp, dTr: dTr, dMl: dMl,
+      dLab: dLab, dTail: dTail, dCo: dCo, preDay: preDay, D: D, m: m, cov: cov,
+      dayRaw: adClamp, dayCapped: adClamp > 365,
+      rev: rev, adv: adv, rest: rest, gap: gap, I: I, realCap: realCap, r: r, seq: seq,
+      advWet: advWet, advPd: advPd, basis: advWet > 0 ? 'mill' : 'est' };
+
+    var zero = { qCap: 0, q: 0, cars: 0, binding: 'money', turnsYr: 0, profitYr: 0, rateYr: 0,
+      rTurn: 0, profitCycle: 0, nFull: 0, nAll: 0, advCover: 0, util: 0, idle: 0,
+      interest: 0, netYr: 0, realRate: 0, beRate: 0, profitMonth: 0, peak: 0,
+      headroom: M, lateTol: 0, peakPct: 0 };
+    if (M <= 0) return Object.assign(o, zero, { state: 'noMoney' });
+    if (C <= 0) return Object.assign(o, zero, { state: 'noCost', idle: M, interest: M * r,
+      netYr: -M * r, realRate: -r });
+
+    var qCap = Math.floor(M / C + 1e-9);
+    var q = Math.max(0, realCap > 0 ? Math.min(qCap, Math.floor(realCap + 1e-9)) : qCap);
+    var turns = T > 0 ? D / T : 0;
+    /* 年发车与年利润一律以逐日整车模拟为准：解析式假设天天发满，
+       而回款分批到账，实测两者差 35%，月表才是真账。 */
+    var spans = monthSpans(D, f.date);
+    var sim = daySim(M, C, net, Math.max(0, num(o.adv)), t1, T, D, D, realCap, spans.ends);
+    var profitYr = sim.profit;
+    var rTurn = turns > 0 ? profitYr / turns : 0;
+    var interest = M * r * (D / 365);
+    var netYr = profitYr - interest;
+    var idle = Math.max(0, M - q * C);
+
+    /* 盈亏平衡的线性近似只作粗筛（价每 +1 元/绝干吨，净利约增 D/(1+货物税率)）；
+       精算走保本反区的二分法。 */
+    var beRate = 0;
+    if (base.D > 0 && base.revNet > 0) {
+      var perYuan = base.D / (1 + (num(f.chip) > 0 ? num(f.chip) : W.chipRateOf(st)));
+      if (perYuan > 0) beRate = Math.max(0, -net) / perYuan;
+    }
+
+    return Object.assign(o, {
+      state: 'ok', qCap: qCap, q: q, cars: sim.cars,
+      binding: realCap > 0 && realCap < qCap ? 'cap' : 'money',
+      turnsYr: turns, profitYr: profitYr, rateYr: profitYr / M, rTurn: rTurn,
+      profitCycle: rTurn, nFull: q, nAll: q, advCover: rev > 0 ? adv / rev : 0,
+      util: q > 0 ? (q * C) / Math.max(1, M) : 0, idle: idle,
+      interest: interest, netYr: netYr, realRate: netYr / M,
+      beRate: beRate, profitMonth: profitYr / 12, peak: sim.peak, headroom: idle,
+      lateTol: T > 0 ? Math.max(0, T - 1) : 0, peakPct: M > 0 ? sim.peak / M : 0,
+      sim: sim, spans: spans
+    });
+  }
+
+  Object.assign(W, { turn: { calc: turn, daySim: daySim, monthSpans: monthSpans, DEFAULTS: DEFAULTS } });
+})(globalThis);
+
+/* ==== 50-ui.js ==== */
+/* ============================================================
+ * 50-ui.js — 渲染基座：取节点、写 HTML、数值输入、提示条
+ * Node 门禁环境用同一套 API，故所有 document 访问都过这里。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT;
+  var d = typeof document !== 'undefined' ? document : null;
+
+  function $(id) { return d ? d.getElementById(id) : null; }
+  function html(id, s) { var e = $(id); if (e) e.innerHTML = s; return !!e; }
+  function setText(id, s) { var e = $(id); if (e) e.textContent = s; }
+  function val(id) { var e = $(id); return e ? e.value : ''; }
+  function setv(id, v) { var e = $(id); if (e) e.value = v; }
+  function show(id, on) { var e = $(id); if (e) e.hidden = !on; }
+  function cls(id, name, on) {
+    var e = $(id);
+    if (!e || !e.classList || !name) return;
+    if (on) e.classList.add(name); else e.classList.remove(name);
+  }
+
+  var tHide = null;
+  function toast(msg) {
+    setText('toast', msg); show('toast', true);
+    if (tHide) clearTimeout(tHide);
+    tHide = setTimeout(function () { show('toast', false); }, 2600);
+  }
+
+  function opts(list, sel, ph) {
+    var out = ph ? '<option value="">' + W.esc(ph) + '</option>' : '';
+    list.forEach(function (o) {
+      var v = typeof o === 'string' ? o : o.v, n = typeof o === 'string' ? o : o.n;
+      out += '<option value="' + W.esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + W.esc(n) + '</option>';
+    });
+    return out;
+  }
+
+  /* 字段行只有「标签 + 控件」两件事：说明性参考文字一律不上界面（用户定稿） */
+  function field(k, inner) {
+    return '<div class="f"><div class="k">' + W.esc(k) + '</div><div>' + inner + '</div></div>';
+  }
+  function input(id, ph, v) {
+    return '<input id="' + id + '" class="num" inputmode="decimal" autocomplete="off"' +
+      ' placeholder="' + W.esc(ph || '') + '" value="' + W.esc(v == null ? '' : v) + '">';
+  }
+  function select(id, list, sel, ph) {
+    return '<select id="' + id + '">' + opts(list, sel, ph) + '</select>';
+  }
+  function kpi(label, value, unit, tone) {
+    return '<div class="kpi' + (tone ? ' ' + tone : '') + '"><div class="k">' + W.esc(label) +
+      '</div><div class="v" id="' + (value || 'na') + '">—</div>' +
+      (unit ? '<span class="u">' + W.esc(unit) + '</span>' : '') + '</div>';
+  }
+  function row(label, id, unit) {
+    return '<div class="row"><span class="k">' + W.esc(label) + '</span><span class="v num" id="' + id + '">—</span>' +
+      (unit ? '<span class="u">' + W.esc(unit) + '</span>' : '') + '</div>';
+  }
+
+  Object.assign(W, { ui: {
+    $: $, html: html, setText: setText, val: val, setv: setv, show: show, cls: cls,
+    toast: toast, opts: opts, field: field, input: input, select: select, kpi: kpi, row: row
+  } });
+})(globalThis);
+
+/* ==== 51-page-calc.js ==== */
+/* ============================================================
+ * 51-page-calc.js — 算一车：两档参数 → 税利结果 → 保本 / 周转按钮
+ * 呈现层零算式：所有数字来自 W.car / W.breakEven / W.turn
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT, ui = W.ui;
+  var fmt = W.fmt, fmtT = W.fmtT, money2 = W.money2, pctS = W.pctS;
+  /* 吨位仍走生产版 fmtT，只把负号换成全角，与 money2 的符号一个写法 */
+  function ton(v) { return fmtT(v).replace('-', '−'); }
+
+  var mode = '2';
+  /* 两档都出现的框（扣杂/含水率/纸厂价/纸厂/品类/服务费）：各档各存一份手填值，
+     切回来不再变回默认 —— 生产版是同一个 DOM 节点，这里靠草稿位达到同样效果 */
+  var BOTH = ['cImp', 'cM', 'cPd', 'cMill', 'cCat', 'cSvcFee'];
+  var FIELDS = {
+    '2': ['cWet', 'cMillWet', 'cPw', 'cFr', 'cTicket'],
+    '3': ['cLogWet', 'cPlog', 'cLogTicket', 'cFrLog', 'cRate', 'cFee', 'cFeeBase', 'cOwner',
+      'cScale', 'cFr3', 'cChipWet']
+  };
+  var TURN_FIELDS = ['cCap', 'cUpDays', 'cTransitDays', 'cPreDay', 'cLabDays', 'cTailDays',
+    'cCollectDays', 'cActiveDays', 'cRealCapDay'];
+
+  /* 换档/展开区重渲染时保留手填值与展开态：切一次页签就把参数清光是倒退 */
+  var draft = { '2': null, '3': null, turn: null, open: { be: false, turn: false } };
+  function fields(m) { return FIELDS[m].concat(BOTH); }
+  function snap(ids) {
+    var o = {};
+    ids.forEach(function (id) { var e = ui.$(id); if (e) o[id] = e.value; });
+    return o;
+  }
+  function restore(o) {
+    if (!o) return;
+    Object.keys(o).forEach(function (id) { ui.setv(id, o[id]); });
+  }
+  function keep() {
+    draft[mode] = snap(fields(mode));
+    draft.turn = snap(TURN_FIELDS);
+    var b = ui.$('secBreak'), t = ui.$('secTurn');
+    draft.open.be = !!b && !b.hidden;
+    draft.open.turn = !!t && !t.hidden;
+  }
+
+  function tpl() {
+    var st = W.settings.all();
+    var mills = W.quote.mills().map(function (m) { return { v: m.name, n: m.name }; });
+    var head = '<div class="card"><div class="ttl">算一车<span class="note">沙盒 · 不落账</span></div>' +
+      '<div class="seg" id="calcSeg">' +
+      '<button type="button" data-cm="2"' + (mode === '2' ? ' class="active"' : '') + '>木片采购</button>' +
+      '<button type="button" data-cm="3"' + (mode === '3' ? ' class="active"' : '') + '>原木加工</button>' +
+      '</div></div>';
+
+    var form = '';
+    if (mode === '2') {
+      form = ui.field('纸厂', ui.select('cMill', mills, '', '选纸厂')) +
+        ui.field('品类', ui.select('cCat', [], '', '先选纸厂')) +
+        ui.field('纸厂结算价（元/绝干吨）', ui.input('cPd', '')) +
+        ui.field('湿吨（木片厂磅）', ui.input('cWet', '')) +
+        ui.field('纸厂磅湿吨（可空）', ui.input('cMillWet', '')) +
+        ui.field('扣杂（吨）', ui.input('cImp', '', '0')) +
+        ui.field('含水率 %', ui.input('cM', '', st.m)) +
+        ui.field('采购价（元/湿吨）', ui.input('cPw', '')) +
+        ui.field('运费（元/吨）', ui.input('cFr', '')) +
+        ui.field('木片票', ui.select('cTicket', W.TICKETS, '13')) +
+        ui.field('下游服务费（元/绝干吨）', ui.input('cSvcFee', '', st.svcFee));
+    } else {
+      form = ui.field('原木过磅（湿吨）', ui.input('cLogWet', '')) +
+        ui.field('原木价（元/湿吨）', ui.input('cPlog', '')) +
+        ui.field('原木票种', ui.select('cLogTicket', W.LOG_TICKETS, '9')) +
+        ui.field('原木运费（元/湿吨）', ui.input('cFrLog', '')) +
+        ui.field('出片率 %', ui.input('cRate', '', st.rate)) +
+        ui.field('加工费（元/吨）', ui.input('cFee', '')) +
+        ui.field('加工费基数', ui.select('cFeeBase', W.FEE_BASES, 'log')) +
+        ui.field('加工厂性质', ui.select('cOwner', W.OWNERS, 'out')) +
+        ui.field('代加工票规模', ui.select('cScale', W.SCALES, 'small')) +
+        ui.field('扣杂（吨）', ui.input('cImp', '', '0')) +
+        ui.field('含水率 %', ui.input('cM', '', st.m)) +
+        ui.field('发运木片湿吨', ui.input('cChipWet', '')) +
+        ui.field('纸厂', ui.select('cMill', mills, '', '选纸厂')) +
+        ui.field('品类', ui.select('cCat', [], '', '先选纸厂')) +
+        ui.field('纸厂结算价（元/绝干吨）', ui.input('cPd', '')) +
+        ui.field('木片运费（元/湿吨）', ui.input('cFr3', '')) +
+        ui.field('下游服务费（元/绝干吨）', ui.input('cSvcFee', '', st.svcFee));
+    }
+
+    var result = '<div class="card" id="calcCard"><div class="ttl">这一车<span class="note" id="calcBadge"></span></div>' +
+      '<div class="kpis">' +
+      ui.kpi('绝干吨', 'kD', '吨') + ui.kpi('结算收入', 'kRev', '') +
+      ui.kpi('净利', 'kNet', '') + ui.kpi('每绝干吨净利', 'kPerDry', '元') +
+      ui.kpi('垫资需求', 'kCap', '') + ui.kpi('应纳增值税', 'kVat', '') +
+      '</div>' +
+      '<div class="rows" id="calcRows"></div>' +
+      '<div id="calcNote" class="notice mt12"></div>' +
+      '<details class="ds mt12"><summary>价税构成明细</summary>' +
+      '<div class="bd"><div class="scroll"><table class="t" id="calcItems"></table></div>' +
+      '<div class="rows mt10" id="calcTaxRows"></div></div></details>' +
+      '<div class="btns mt12">' +
+      '<button type="button" class="btn" id="btnBreak">保本反算</button>' +
+      '<button type="button" class="btn ghost" id="btnTurn">资金周转</button>' +
+      '</div></div>';
+
+    var be = '<div class="card" id="secBreak" hidden><div class="ttl">保本与安全边际' +
+      '<span class="note">二分法代回，非线性近似</span></div>' +
+      '<div class="rows">' +
+      ui.row('现值', 'beNow') + ui.row('保本值', 'bePrice') + ui.row('可跌空间', 'beGap') +
+      ui.row('安全边际', 'beMargin') + ui.row('承受力', 'beTol') + ui.row('代回残差', 'beRes') +
+      '</div><div id="beNote" class="notice mt8"></div></div>';
+
+    var tn = '<div class="card" id="secTurn" hidden><div class="ttl">资金周转<span class="note">单利口径</span></div>' +
+      ui.field('投入资金（万元）', ui.input('cCap', '')) +
+      ui.field('上游账期（天）', ui.input('cUpDays', '', '0')) +
+      ui.field('在途天数（天）', ui.input('cTransitDays', '', '0')) +
+      ui.field('预付到账（天）', ui.input('cPreDay', '', '0')) +
+      ui.field('出磅结算（天）', ui.input('cLabDays', '', '0')) +
+      ui.field('尾款账期（天）', ui.input('cTailDays', '', '0')) +
+      ui.field('回款账期（天）', ui.input('cCollectDays', '', '0')) +
+      ui.field('年活跃天数（天）', ui.input('cActiveDays', '', '300')) +
+      ui.field('日发车上限（车/天）', ui.input('cRealCapDay', '')) +
+      '<div class="rows" id="turnOut"></div>' +
+      '<div id="turnNote" class="notice mt8"></div>' +
+      '<div class="scroll"><table class="t" id="turnTable"></table></div></div>';
+
+    return head + '<div class="card"><div class="ttl">参数</div>' + form + '</div>' + result + be + tn;
+  }
+
+  /* 一张没填的表不该先给人看六个 0：只判「填没填」，不参与任何算式。
+     核心项任一项有值就照常出数，哪怕算出来是亏 */
+  function blankForm(p) {
+    return p.mode === '2' ? !(p.wet > 0 || p.pw > 0 || p.pd > 0)
+      : !(p.logWet > 0 || p.plog > 0);
+  }
+  function guideText() {
+    return mode === '2'
+      ? '填 <b>湿吨</b>、<b>采购价</b>、<b>纸厂结算价</b> 任一项即出数；纸厂价可从报价页点一下带入。'
+      : '填 <b>原木过磅</b>、<b>原木价</b> 即出数；发运湿吨按「原木 × 出片率」自动派生，不用手填。';
+  }
+
+  function params() {
+    var v = function (id) { return ui.val(id); };
+    if (mode === '2') {
+      return { mode: '2', mill: v('cMill'), cat: v('cCat'), pd: W.num(v('cPd')), wet: W.num(v('cWet')),
+        wetMill: W.mIsBlank(v('cMillWet')) ? null : W.num(v('cMillWet')),
+        imp: W.num(v('cImp')), m: v('cM'), pw: W.num(v('cPw')), fr: W.num(v('cFr')),
+        ticket: v('cTicket') || '13', svcFee: W.num(v('cSvcFee')) };
+    }
+    var logWet = W.num(v('cLogWet')), rate = W.num(v('cRate'));
+    var chipWet = (logWet > 0 && rate > 0) ? logWet * rate / 100 : 0;
+    return { mode: '3', mill: v('cMill'), cat: v('cCat'), logWet: logWet,
+      /* 发运湿吨按出片量派生，与生产版「回写 cWet 并置只读」同一口径（3 位小数） */
+      wet: chipWet > 0 ? +chipWet.toFixed(3) : 0,
+      plog: W.num(v('cPlog')), logTicket: v('cLogTicket') || '9', rate: rate,
+      imp: W.num(v('cImp')), m: v('cM'), fee: W.num(v('cFee')),
+      feeBase: v('cFeeBase') || 'log', owner: v('cOwner') || 'out',
+      scale: v('cScale') || 'small', frLog: W.num(v('cFrLog')),
+      pd: W.num(v('cPd')), fr3: W.num(v('cFr3')), svcFee: W.num(v('cSvcFee')) };
+  }
+
+  function turnParams() {    var st = W.settings.all();
+    return { cap: W.num(ui.val('cCap')) * 10000, upDays: W.num(ui.val('cUpDays')),
+      transitDays: W.num(ui.val('cTransitDays')), preDay: W.num(ui.val('cPreDay')),
+      labDays: W.num(ui.val('cLabDays')), tailDays: W.num(ui.val('cTailDays')),
+      collectDays: W.num(ui.val('cCollectDays')), activeDays: W.num(ui.val('cActiveDays')) || 300,
+      realCapDay: W.num(ui.val('cRealCapDay')), rate: W.num(st.capRate),
+      preMoist: st.preMoist, prePct: st.prePct, chip: W.chipRateOf(st), moist: ui.val('cM'),
+      date: st.date };
+  }
+
+  function syncCat() {
+    var mill = ui.val('cMill');
+    var rows = mill ? W.quote.catRows(mill) : [];
+    var sel = ui.$('cCat');
+    if (sel) sel.innerHTML = ui.opts(rows.map(function (r) { return { v: r.n, n: r.n + (r.p ? ' · ' + r.p : ' · 停收') }; }), sel.value, '先选纸厂');
+    if (sel && sel.value) {
+      var p = W.quote.priceAt(mill, sel.value);
+      if (p) ui.setv('cPd', p);
+    }
+  }
+
+  /* 报价换了期（联网或粘贴）：厂与档都可能变，下拉当场跟上 */
+  function syncMills() {
+    var sel = ui.$('cMill');
+    if (sel) {
+      var mills = W.quote.mills().map(function (m) { return { v: m.name, n: m.name }; });
+      sel.innerHTML = ui.opts(mills, sel.value, '选纸厂');
+    }
+    syncCat();
+  }
+
+  function clearOut() {
+    ['kD', 'kRev', 'kNet', 'kPerDry', 'kCap', 'kVat'].forEach(function (id) { ui.setText(id, '—'); });
+    ui.cls('calcCard', 'loss', false);
+    ui.html('calcRows', ''); ui.html('calcItems', ''); ui.html('calcTaxRows', '');
+    ui.html('turnOut', ''); ui.html('turnTable', ''); ui.html('beNote', '');
+  }
+
+  /* 结果区：全部字段直接取引擎输出，呈现层不做任何加减 */
+  function renderResult(r) {
+    ui.setText('kD', fmtT(r.D));
+    ui.setText('kRev', money2(r.rev));
+    ui.setText('kNet', money2(r.net));
+    ui.cls('kNet', 'pos', r.net > 0); ui.cls('kNet', 'neg', r.net < 0);
+    ui.cls('calcCard', 'loss', r.net < 0);
+    ui.setText('kPerDry', fmt(r.perDryNet, 2));
+    ui.setText('kCap', money2(r.capNeed));
+    ui.setText('kVat', money2(r.vatPay));
+
+    ui.html('calcRows', ''
+      + ui.row('结算收入（含税）', 'xRev')
+      + ui.row('不含税收入', 'xRevNet')
+      + ui.row('成本含税合计', 'xCostTax')
+      + ui.row('可抵进项', 'xIn')
+      + ui.row('单车垫资', 'xCap'));
+    ui.setText('xRev', money2(r.rev));
+    ui.setText('xRevNet', money2(r.revNet));
+    ui.setText('xCostTax', money2(r.costTax));
+    ui.setText('xIn', money2(r.costIn));
+    ui.setText('xCap', money2(r.capNeed));
+
+    var rows = '<tr><th>构成</th><th>含税</th><th>进项</th><th>净额</th></tr>';
+    rows += '<tr><td>纸厂结算</td><td class="n">' + fmt(r.rev, 2) + '</td><td class="n">—</td><td class="n">' + fmt(r.revNet, 2) + '</td></tr>';
+    r.items.forEach(function (x) {
+      rows += '<tr><td>' + W.esc(x.k) + '</td><td class="n">' + fmt(x.amt, 2) + '</td>'
+        + '<td class="n">' + fmt(x.vat, 2) + '</td><td class="n">' + fmt(x.amt - x.vat, 2) + '</td></tr>';
+    });
+    ui.html('calcItems', rows);
+
+    ui.html('calcTaxRows', ''
+      + ui.row('销项税额', 'tOut') + ui.row('留抵（本期未抵完）', 'tCredit')
+      + ui.row('附加税', 'tSur') + ui.row('印花税', 'tStamp')
+      + ui.row('所得税参考（不进净利）', 'tItax'));
+    ui.setText('tOut', money2(r.outVat));
+    ui.setText('tCredit', money2(r.vatCredit));
+    ui.setText('tSur', money2(r.surtax));
+    ui.setText('tStamp', money2(r.stamp));
+    ui.setText('tItax', money2(r.itax));
+
+    var note = ui.$('calcNote');
+    if (!note) return;
+    var tips = [];
+    tips.push(r.net >= 0 ? '✓ 这一车净利 <b>' + money2(r.net) + '</b>' : '⚠ 这一车亏损 <b>' + money2(-r.net) + '</b>');
+    if (mode === '2') {
+      tips.push('双磅差额 <b>' + ton(r.wetDiff) + '</b> 吨，按毛利口径不单列损耗');
+      if (!r.advWet) tips.push('未填纸厂磅，结算与预付按木片厂磅回落');
+    } else {
+      tips.push('发运湿吨按出片率派生 <b>' + ton(r.chipWet) + '</b> 吨，产量≡发运量');
+      if (r.invalid) tips.push('⚠ 投料或出片率配错，这一车<b>没能成数</b>：请先填原木过磅与出片率');
+      var ov = r.raw && r.raw.ships && r.raw.ships[0] ? r.raw.ships[0].overWet : 0;
+      if (ov > 0) tips.push('超发待核 <b>' + fmtT(ov) + '</b> 吨，缺口按池均价暂估成本，期末重写参考率后自动回正');
+      if (r.extra && r.extra.owner === 'own') tips.push('自有厂内部核算：加工费无进项、无应付、不贴承揽印花');
+    }
+    if (r.vatCredit > 0) tips.push('进项大于销项，留抵 <b>' + money2(r.vatCredit) + '</b>');
+    if (!r.svcHas) tips.push('下游服务费留空，未计提');
+    note.className = 'notice' + (r.net < 0 ? ' warn' : '');
+    note.innerHTML = tips.join('　');
+  }
+
+  function renderBreak(p, st) {
+    var be = W.breakEven.solve(p, st);
+    ['beNow', 'bePrice', 'beGap', 'beMargin', 'beTol', 'beRes'].forEach(function (id) { ui.setText(id, '—'); });
+    var n = ui.$('beNote');
+    ui.setText('beNow', be.now ? money2(be.now) + ' 元/绝干吨' : '—');
+    if (!be.present) {
+      if (n) { n.className = 'notice warn'; n.textContent = be.why || '参数不足，暂不给保本值。'; }
+      return;
+    }
+    ui.setText('bePrice', money2(be.be) + ' 元/绝干吨');
+    ui.setText('beGap', money2(be.gap));
+    ui.setText('beMargin', pctS(be.margin * 100, 1));
+    ui.setText('beTol', pctS(be.tolPct * 100, 1));
+    ui.setText('beRes', money2(be.residual));
+    if (n) {
+      n.className = 'notice' + (be.net < 0 ? ' warn' : '');
+      n.innerHTML = be.net < 0
+        ? '⚠ 当前亏损：' + W.esc(be.name) + '要从 ' + money2(be.now) + ' 提到约 <b>' + money2(be.be) + '</b> 才保本。'
+        : '✓ ' + W.esc(be.name) + '跌到 <b>' + money2(be.be) + '</b> 才亏，缓冲 ' + money2(be.gap)
+          + '（约 ' + pctS(be.tolPct * 100, 1) + '）。保本价代回净利残差 ' + money2(be.residual) + '。';
+    }
+  }
+
+  function renderTurn(p, r, st) {
+    var f = turnParams();
+    var t = W.turn.calc(f, r);
+    var n = ui.$('turnNote');
+    if (t.state === 'noMoney') {
+      ui.html('turnOut', ''); ui.html('turnTable', '');
+      if (n) { n.className = 'notice warn'; n.textContent = '填投入资金（万元）后才会出周转结果。'; }
+      return;
+    }
+    if (t.state === 'noCost') {
+      ui.html('turnOut', '');
+      if (n) { n.className = 'notice warn'; n.textContent = '单车垫资为 0，凑不出整车，无周转可言。'; }
+      return;
+    }
+    ui.html('turnOut', ''
+      + ui.row('单车垫资 / 可发整车', 'uQ')
+      + ui.row('年发车（逐日模拟）', 'uCars', '车')
+      + ui.row('年利润', 'uProfit')
+      + ui.row('年化收益率', 'uRate')
+      + ui.row('本金占用峰值', 'uPeak')
+      + ui.row('闲置资金', 'uIdle'));
+    ui.setText('uQ', money2(t.C) + '/车 · 可发 ' + t.q + ' 车');
+    ui.setText('uCars', String(t.cars));
+    ui.setText('uProfit', money2(t.profitYr));
+    ui.setText('uRate', pctS(t.rateYr * 100, 1));
+    ui.setText('uPeak', money2(t.peak) + '（' + pctS(t.peakPct * 100, 0) + '）');
+    ui.setText('uIdle', money2(t.idle));
+
+    var tb = '<tr><th>区间</th><th>发车</th><th>在途占用</th><th>期末可用</th></tr>';
+    t.sim.rows.forEach(function (x, i) {
+      tb += '<tr><td>' + W.esc((t.spans.labels[i] || ('第' + x.to + '天'))) + '</td>'
+        + '<td class="n">' + x.cars + '</td>'
+        + '<td class="n">' + fmt(x.lock, 0) + '</td>'
+        + '<td class="n">' + fmt(x.end, 0) + '</td></tr>';
+    });
+    ui.html('turnTable', tb);
+    if (n) {
+      n.className = 'notice';
+      n.innerHTML = '单利口径：每轮利润当期抽走，本金恒定 ' + money2(t.M) + '。'
+        + '一轮 ' + fmt(t.T, 1) + ' 天，年周转 ' + fmt(t.turnsYr, 2) + ' 轮，'
+        + '回款口径 ' + (t.basis === 'mill' ? '按纸厂磅 ' + ton(t.advWet) + ' 吨' : '按含税收入比例估') + '。'
+        + (t.dayCapped ? ' 年活跃天数按 ' + t.dayRaw + ' 天填，模拟截到 365 天。' : '');
+    }
+  }
+
+  function refresh() {
+    keep();
+    var badge = ui.$('calcBadge');
+    if (badge) badge.textContent = mode === '2' ? '木片采购 · 车板口径' : '原木加工 · 两池结转';
+    syncChip();
+    var p = params(), st = W.settings.all();
+    var r = W.car.calc(p, st);
+    var note = ui.$('calcNote');
+    if (!r) {
+      clearOut();
+      if (note) { note.className = 'notice'; note.innerHTML = '本档位未接入引擎。'; }
+      return;
+    }
+    if (blankForm(p)) {
+      clearOut();
+      if (note) { note.className = 'notice'; note.innerHTML = guideText(); }
+      return;
+    }
+    renderResult(r);
+    var sec = ui.$('secBreak');
+    if (sec && !sec.hidden) renderBreak(p, st);
+    sec = ui.$('secTurn');
+    if (sec && !sec.hidden) renderTurn(p, r, st);
+  }
+
+  /* 出片量派生框：与生产版一样「原木 × 出片率」回写并置只读，
+     两个数各自可填必然对不上——产 60 吨只发 50 吨时本车成本只是整批的一部分 */
+  function syncChip() {
+    var e = ui.$('cChipWet');
+    if (!e) return;
+    e.setAttribute('readonly', 'readonly');
+    var lw = W.num(ui.val('cLogWet')), rr = W.num(ui.val('cRate'));
+    var chip = (lw > 0 && rr > 0) ? lw * rr / 100 : 0;
+    e.value = chip > 0 ? fmt(chip, 3) : '';
+  }
+
+  function bind() {
+    var seg = ui.$('calcSeg');
+    if (seg && seg.querySelectorAll) {
+      seg.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () { switchMode(b.getAttribute('data-cm')); });
+      });
+    }
+    fields(mode).forEach(function (id) {
+      var e = ui.$(id);
+      if (!e) return;
+      e.addEventListener('input', refresh);
+      e.addEventListener('change', function () { if (id === 'cMill' || id === 'cCat') syncCat(); refresh(); });
+    });
+    var bb = ui.$('btnBreak');
+    if (bb) bb.addEventListener('click', function () { ui.show('secBreak', true); refresh(); });
+    var bt = ui.$('btnTurn');
+    if (bt) bt.addEventListener('click', function () { ui.show('secTurn', true); refresh(); });
+    TURN_FIELDS.forEach(function (id) { var e = ui.$(id); if (e) e.addEventListener('input', refresh); });
+    syncCat();
+  }
+
+  function mount() {
+    ui.html('pgCalc', tpl());
+    bind();
+    restore(draft[mode]);
+    restore(draft.turn);
+    ui.show('secBreak', draft.open.be);
+    ui.show('secTurn', draft.open.turn);
+    refresh();
+  }
+
+  function switchMode(m) {
+    if (m === mode) return;
+    draft[mode] = snap(fields(mode));
+    draft.turn = snap(TURN_FIELDS);
+    mode = m;
+    mount();
+  }
+
+  function onShow() { if (!ui.$('cWet') && !ui.$('cLogWet')) mount(); refresh(); }
+
+  Object.assign(W, { pageCalc: { mount: mount, onShow: onShow, params: params, turnParams: turnParams,
+    refresh: refresh, switchMode: switchMode, syncChip: syncChip, syncCat: syncCat, syncMills: syncMills,
+    blankForm: blankForm, guideText: guideText,
+    getMode: function () { return mode; },
+    setMode: function (m) { draft[mode] = snap(fields(mode)); mode = m; mount(); } } });
+})(globalThis);
+
+/* ==== 52-page-quote.js ==== */
+/* ============================================================
+ * 52-page-quote.js — 报价看板：当期价 + 涨跌 + 采集溯源
+ * 取数只有一条路：按 settings.quoteUrl 联网更新（开机自检也走它）。
+ * 呈现口径沿用生产版定稿：卡头只展示采集溯源行，挂牌日随各档小字显示；
+ * 涨跌一律取 W.quote.pxCmp（停收/持平如实标），呈现层不自算任何数。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT, ui = W.ui;
+
+  var busy = false;
+
+  function tpl() {
+    return '<div class="card"><div class="ttl">纸厂报价<span class="note" id="pxSum"></span></div>' +
+      '<div class="notice" id="pxTrace"></div>' +
+      '<div class="btns mt10"><button type="button" class="btn" id="btnPull">更新报价</button></div>' +
+      '<div id="pxList" class="card"><div class="empty">正在读取本机基准价…</div></div>';
+  }
+
+  function groupHTML() {
+    var out = '';
+    W.quote.mills().forEach(function (m) {
+      var rows = W.quote.catRows(m.name);
+      if (!rows.length) return;
+      out += '<div class="sub mt10b4">' + W.esc(m.name) +
+        '<span class="tag ml6">' + rows.length + ' 档</span></div><div class="rows">';
+      rows.forEach(function (r) {
+        var c = W.quote.pxCmp(m.name, r.n);
+        var tag = r.p <= 0 ? '<span class="tag stop">停收</span>'
+          : !c ? '<span class="tag">首期</span>'
+          : c.dir === 'up' ? '<span class="tag up">+' + W.fmt(c.d, 0) + '</span>'
+          : c.dir === 'dn' ? '<span class="tag dn">' + W.fmt(c.d, 0) + '</span>'
+          : '<span class="tag">持平</span>';
+        out += '<div class="row" data-pxuse data-mill="' + W.esc(m.name) + '" data-cat="' + W.esc(r.n) + '" ' +
+          'title="点一下带到测算">' + '<span class="k">' + W.esc(r.n) +
+          '<em> ' + W.esc(r.at || '') + (c && c.prev ? ' · 上期 ' + c.prev.p : '') + '</em></span>' +
+          '<span class="v num px">' + (r.p > 0 ? W.fmt(r.p, 0) : '—') + '</span>' + tag + '</div>';
+      });
+      out += '</div>';
+    });
+    return out || '<div class="empty">本机无有效报价 —— 点「更新报价」联网取当期</div>';
+  }
+
+  function refresh() {
+    var s = W.quote.pxSummary(), c = W.quote.pxCount();
+    ui.setText('pxSum', c.mills + ' 厂 · ' + c.n + ' 档');
+    ui.setText('pxTrace', '数据采集：' + (W.quote.state.meta.at || '—') +
+      '　来源：' + W.quote.kindLabel(W.quote.state.meta.kind) +
+      (W.quote.state.meta.build ? '　期号 ' + W.quote.state.meta.build : '') +
+      '　涨跌：' + s.up + ' 涨 ' + s.dn + ' 跌 ' + (s.stop ? s.stop + ' 停收' : '0 停收') +
+      '　可比 ' + (s.up + s.dn + s.flat + s.stop) + '/' + s.total + ' 档');
+    ui.html('pxList', groupHTML());
+  }
+
+  function pull() {
+    if (busy) return Promise.resolve(null);
+    busy = true;
+    ui.setText('pxTrace', '正在联网取价…');
+    var url = W.settings.all().quoteUrl;
+    return W.quote.fetchQuotes({ url: url, timeout: 12000 }).then(function (d) {
+      var st = W.quote.applyQuotes(d, '联网报价');
+      if (W.pageCalc && W.pageCalc.syncMills) W.pageCalc.syncMills();
+      refresh();
+      var n = (st.newPx || 0) + (st.updPx || 0);
+      ui.toast(st.stale ? '线上期数比本机旧，保留本机价'
+        : (n > 0 ? '报价已更新 · ' + n + ' 项调价（采集 ' + st.at + '）' : '报价已是最新（采集 ' + st.at + '）'));
+      return st;
+    }).catch(function (e) {
+      refresh();
+      ui.setText('pxTrace', '联网检查失败：' + String((e && e.message) || e) +
+        '；当前仍用本机 ' + (W.quote.state.meta.at || '—') + ' 的价');
+      return null;
+    }).then(function (x) { busy = false; return x; });
+  }
+
+  function useQuote(mill, cat) {
+    var price = W.quote.priceAt(mill, cat);
+    if (W.boot) W.boot.go('calc');
+    ui.setv('cMill', mill);
+    if (W.pageCalc && W.pageCalc.syncMills) W.pageCalc.syncMills();
+    ui.setv('cCat', cat);
+    if (W.pageCalc && W.pageCalc.syncCat) W.pageCalc.syncCat();
+    if (W.pageCalc && W.pageCalc.refresh) W.pageCalc.refresh();
+    ui.toast(price > 0
+      ? ('已带入测算：' + mill + ' · ' + cat + ' ¥' + price)
+      : (cat + ' 当期停收，纸厂价请手填'));
+    return price;
+  }
+
+  function bind() {
+    var b = ui.$('btnPull');
+    if (b) b.addEventListener('click', pull);
+    var list = ui.$('pxList');
+    if (list) list.addEventListener('click', function (ev) {
+      var t = ev && ev.target, row = t && t.closest ? t.closest('[data-pxuse]') : null;
+      if (!row) return;
+      useQuote(row.getAttribute('data-mill'), row.getAttribute('data-cat'));
+    });
+  }
+
+  function mount() { ui.html('pgQuote', tpl()); bind(); refresh(); }
+
+  Object.assign(W, { pageQuote: { mount: mount, refresh: refresh, pull: pull, useQuote: useQuote } });
+})(globalThis);
+
+/* ==== 53-page-set.js ==== */
+/* ============================================================
+ * 53-page-set.js — 参数页：默认值、税率档、报价数据源
+ * 本软件无备份概念：所有参数只活在当前会话，页面明示这一点。
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT, ui = W.ui;
+
+  function tpl() {
+    var s = W.settings.all();
+    var tax = '<div class="card"><div class="ttl">税务参数<span class="note">法定值，改动前请核对</span></div>' +
+      ui.field('木片货物票档', ui.select('sChip', [
+        { v: '13', n: '13%' }, { v: '9', n: '9%（林业产品）' }], s.chipRate)) +
+      ui.field('附加税合计 %', ui.input('sSur', '', s.surtax)) +
+      ui.field('印花税 %', ui.input('sStamp', '', s.stamp)) +
+      ui.field('所得税 %', ui.input('sItax', '', s.incomeTax)) +
+      ui.field('1% 优惠期末', ui.input('sUntil', '', s.small1Until)) +
+      '</div>';
+    var dft = '<div class="card"><div class="ttl">测算默认值</div>' +
+      ui.field('含水率 %', ui.input('sM', '', s.m)) +
+      ui.field('参考出片率 %', ui.input('sRate', '', s.rate)) +
+      ui.field('下游服务费（元/绝干吨）', ui.input('sSvc', '', s.svcFee)) +
+      ui.field('扣杂容差 %', ui.input('sTol', '', s.tolRate)) +
+      '</div>';
+    var px = '<div class="card"><div class="ttl">报价数据源<span class="note">留空用内置默认</span></div>' +
+      '<div class="f"><div class="k">地址</div><div>' +
+      '<input id="sUrl" autocomplete="off" placeholder="' + W.esc(W.QUOTE_URL) + '" value="' + W.esc(s.quoteUrl) + '"></div></div>' +
+      '<div class="btns mt8"><button type="button" class="btn ghost" id="btnTryPx">试取一次</button></div>' +
+      '<div class="notice mt8">当前生效：' + W.esc(s.quoteUrl || W.QUOTE_URL) + '</div></div>';
+    var note = '<div class="card"><div class="ttl">数据说明</div><div class="notice">' +
+      '本软件是纯测算器：不记账、不出票、不做备份与还原。参数与联网取到的报价只在当前会话内存中，' +
+      '关闭页面即清空；重新打开会回到内置基准价并自动尝试联网取当期。' +
+      '<br><br>版本 <b id="verTxt"></b></div>' +
+      '<button type="button" class="btn danger wide mt10" id="btnReset">恢复出厂参数</button></div>';
+    return tax + dft + px + note;
+  }
+
+  var MAP = { sChip: 'chipRate', sSur: 'surtax', sStamp: 'stamp', sItax: 'incomeTax',
+    sUntil: 'small1Until', sM: 'm', sRate: 'rate', sSvc: 'svcFee', sTol: 'tolRate', sUrl: 'quoteUrl' };
+
+  function bind() {
+    Object.keys(MAP).forEach(function (id) {
+      var e = ui.$(id);
+      if (!e) return;
+      e.addEventListener('change', function () {
+        var p = {};
+        p[MAP[id]] = (id === 'sChip' || id === 'sUntil') ? e.value : (MAP[id] === 'quoteUrl' ? e.value : W.num(e.value));
+        W.settings.patch(p);
+        ui.toast('参数已更新（仅本次会话）');
+        if (W.pageCalc && W.pageCalc.onShow) W.pageCalc.onShow();
+      });
+    });
+    var r = ui.$('btnReset');
+    if (r) r.addEventListener('click', function () {
+      W.settings.reset(); W.quote.reset(); mount();
+      if (W.pageQuote && W.pageQuote.refresh) W.pageQuote.refresh();
+      if (W.pageCalc && W.pageCalc.syncMills) W.pageCalc.syncMills();
+      ui.toast('已恢复出厂参数与内置基准价');
+    });
+    /* 换源后先试取一次：错了当场知道，不用等下次开机 */
+    var t = ui.$('btnTryPx');
+    if (t) t.addEventListener('click', function () {
+      if (!W.pageQuote || !W.pageQuote.pull) { ui.toast('报价模块未就绪'); return; }
+      ui.toast('正在按当前地址取价…');
+      W.pageQuote.pull();
+    });
+  }
+
+  function mount() {
+    ui.html('pgSet', tpl());
+    ui.setText('verTxt', 'v' + W.VERSION + ' · 纯手机版 · 无备份');
+    bind();
+  }
+
+  Object.assign(W, { pageSet: { mount: mount } });
+})(globalThis);
+
+/* ==== 99-boot.js ==== */
+/* ============================================================
+ * 99-boot.js — 装配与启动：tabbar 路由、开机自检取价、首屏
+ * ============================================================ */
+(function (g) {
+  'use strict';
+  var W = g.WCT, ui = W.ui;
+  var cur = 'calc';
+  var PAGES = { calc: 'pageCalc', quote: 'pageQuote', set: 'pageSet' };
+  var autoRun = false;
+
+  function go(pg) {
+    if (!PAGES[pg]) pg = 'calc';
+    cur = pg;
+    Object.keys(PAGES).forEach(function (k) { ui.show('pg' + cap(k), k === pg); });
+    if (ui.$('tabBar') && ui.$('tabBar').querySelectorAll) {
+      ui.$('tabBar').querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-pg') === pg);
+      });
+    }
+    var p = W[PAGES[pg]];
+    if (p && p.mount) p.mount();
+    if (p && p.onShow) p.onShow();
+  }
+
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  /* 开机自动取价一次：离线/断网静默保留内置基准价 */
+  function autoQuotes() {
+    if (autoRun) return Promise.resolve(null);
+    autoRun = true;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(null);
+    return W.pageQuote.pull();
+  }
+
+  function start() {
+    ui.setText('appVer', 'v' + W.VERSION);
+    if (ui.$('tabBar') && ui.$('tabBar').querySelectorAll) {
+      ui.$('tabBar').querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () { go(b.getAttribute('data-pg')); });
+      });
+    }
+    go('calc');
+    autoQuotes();
+  }
+
+  if (typeof document !== 'undefined' && typeof setTimeout !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  }
+
+  Object.assign(W, { boot: {
+    start: start, go: go, autoQuotes: autoQuotes,
+    current: function () { return cur; },
+    _resetAuto: function () { autoRun = false; }
+  } });
+})(globalThis);
+</script>
+</body>
+</html>
